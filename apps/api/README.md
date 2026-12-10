@@ -65,7 +65,7 @@ Access tokens default to 900 seconds and refresh tokens to 604800 seconds. Overr
 
 ## Environment settings
 
-Database, JWT, Places, rate-limit, and seed settings load from the repository root `.env`. App name and environment also support a working-directory `.env` when running the API. Process variables take precedence. Values such as Redis URLs with credentials and signing keys belong in the ignored settings file or a secret manager.
+Database, JWT, Places, rate-limit, and seed settings load from the repository root `.env`. The API and demo seed resolve app name and environment from the repository root, with an optional override in `apps/api/.env`. Process variables take precedence regardless of launch directory. To use another settings file, pass it explicitly with `uv run --env-file`. Values such as Redis URLs with credentials and signing keys belong in an ignored settings file or a secret manager.
 
 | Variable | Default or requirement |
 | --- | --- |
@@ -176,7 +176,7 @@ The repository binds coordinates, radius, and pagination through SQLAlchemy. It 
 
 An empty result is `200` with `items: []`. `next_offset` is `null` at the end of results or when the next offset would exceed the limit. Offset pages can shift if the catalogue changes between requests. Large or dense search areas can still require calculating and sorting distances for many matches. The query runs in a worker thread and returns only local cafe fields. Linked Google place IDs are returned as identifiers, and the search makes no provider requests.
 
-Invalid parameters return `422`, and database failures return a sanitized `503`. The cafe read endpoints share an allowance of 60 valid requests per minute per client address per worker and return `429` with `Retry-After` when limited. A worker tracks up to 4,096 addresses per window. Clients sharing an address share a limit, and counters reset on worker restart.
+Invalid parameters return `422`, and database or request-protection failures return a sanitized `503`. Catalogue and public review reads share a Redis quota of 60 requests per minute per client address by default. Workers share counters, and a worker restart preserves the counters in Redis. Clients sharing an address share the quota. Exhaustion returns `429` with `Retry-After`.
 
 ## Cafe details and search
 
@@ -361,6 +361,8 @@ The app uses the ASGI connection's client address and never parses forwarding he
 Redis keys contain the deployment namespace, policy, and an HMAC of the relevant client address or user ID. They contain no raw addresses, user IDs, credentials, emails, or tokens. The structured request event records method, route template, status, and duration. It omits raw paths, queries, identities, headers, and bodies. Keep Uvicorn's raw access log disabled using `--no-access-log` and apply equivalent redaction at the proxy.
 
 ### Backend audit follow-up
+
+The `rate_limit.redis_failure` event records the quota policy, failure class, phase, and elapsed milliseconds. Checkout time includes the connection-establishment and readiness check time. The command phase covers Redis execution and response handling after checkout. These events omit exception messages, URLs, keys, and client or account identifiers. See the [mandatory T26 gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates).
 
 Fixed windows allow bursts around expiry, and clients behind shared addresses share quotas. Login and refresh use client quotas, so traffic distributed across many addresses can evade those quotas. Use the deployment-wide Google cap alongside Google Cloud quotas and billing alerts. Redis restarts, failover to an out-of-date replica, eviction, or changes to the namespace or identity secret can reset coverage. The limiter targets a single logical Redis primary and does not support Redis Cluster routing. Redis outage monitoring matters because protected routes return `503` until checks recover. The API budgets operate after HTTP parsing begins, so apply request-size and connection limits at the edge.
 

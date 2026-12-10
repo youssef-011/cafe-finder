@@ -2,7 +2,6 @@ import argparse
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from argon2.exceptions import HashingError
@@ -13,7 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config import Settings
+from app.config import ROOT_ENV, Settings
 from app.db import DatabaseSettings, create_db_engine, create_session_factory
 from app.models.cafe import Cafe
 from app.models.favorite import Favorite
@@ -26,7 +25,6 @@ from app.seed_data import load_catalogue
 from app.services.passwords import PasswordWork
 
 DEMO_TARGET = "cafe_finder_demo"
-DOTENV = Path(__file__).resolve().parents[3] / ".env"
 SEEDED_AT = datetime(2026, 12, 1, 12, tzinfo=UTC)
 DEMO_USERS = {
     "nour.demo@example.com": UUID("75ae9a87-38bf-4e5b-8026-2d491e003ffa"),
@@ -78,7 +76,7 @@ REVIEWS = (
 class DemoSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CAFE_FINDER_DEMO_",
-        env_file=DOTENV,
+        env_file=ROOT_ENV,
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         extra="ignore",
@@ -239,8 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.parse_args(argv)
     try:
-        api_dotenv = Path(__file__).resolve().parents[1] / ".env"
-        environment = Settings(_env_file=(DOTENV, api_dotenv)).environment
+        environment = Settings().environment
         result = seed_demo(DatabaseSettings(), environment, DemoSettings().password)
     except SeedRefused as exc:
         print(f"Seed refused. {exc}", file=sys.stderr)

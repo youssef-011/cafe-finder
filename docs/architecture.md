@@ -43,4 +43,38 @@ flowchart LR
 | OpenStreetMap licensing | Preserve visible attribution and access to the ODbL snapshot in future public displays and derived data distributions. The snapshot is community-maintained. |
 | Query performance | Benchmark exact spatial distance ordering after radius filtering and per-cafe review aggregation under realistic volume. Offset pagination can require reading skipped rows and can shift while rows change. |
 
-The table records work for the separate Final Backend Audit.
+## Redis stabilization evidence
+
+The audit reproduced a cold-pool failure and separately showed that delaying connection establishment can produce `503` before Redis executes the quota script. During stabilization, three isolated rounds of cold, warm, reconnect, and outage-recovery checks passed. In a separate instrumented round, maximum checkout times were 102 ms cold, 4.4 ms warm, and 101 ms after disconnect.
+
+Two full stabilization runs with additional warm and reconnect stress cases failed the warm case. The first returned `{429: 15, 503: 5}` and the second returned `{200: 2, 429: 17, 503: 1}`. All six errors were command-phase deadline timeouts. Checkout took at most 0.05 ms. The warm and forced-reconnect bursts were diagnostic experiments. The checked-in suite retains the original 20-request burst and outage-recovery tests with their original assertions and adds diagnostics. The evidence confirms a failure after checkout even with pre-opened sockets. The source of the command delay and the trigger for the earlier failures remain unresolved. Startup warm-up was deferred. Redis reliability remains a public deployment gate.
+
+## Same-origin browser integration
+
+Use Next.js Route Handlers as the browser-facing API boundary. The browser sends requests to relative `/api` routes on the web origin. A server-only upstream URL points to FastAPI. FastAPI retains endpoint validation, JWT verification, ownership checks, and quotas. A same-origin browser flow needs no wildcard CORS. [Next.js backend-for-frontend guide](https://nextjs.org/docs/app/guides/backend-for-frontend)
+
+| Frontend task | Integration requirements |
+| --- | --- |
+| T19 | Add an explicit route and method allowlist. Build upstream URLs from a fixed server-only base, route templates, and validated parameters. Set an upstream deadline, disable shared caching for authentication, account data, writes, and live enrichment, and avoid automatic retries for writes or authentication. Preserve API error JSON, status, `Retry-After`, `WWW-Authenticate`, and applicable `Cache-Control`. Keep `204` responses empty. The proxy and upstream must avoid logging tokens, credentials, or request bodies. |
+| T20–T21 | Send nearby, search, details, and review requests through the same origin. Handle empty pages, `429` wait times, and `503` separately. Use the local catalogue for discovery. Treat comments as text and show data-origin labels and required attribution. |
+| T22 | Forward login credentials to `POST /auth/login` over TLS. At the proxy, consume the JWT response and set host-only `HttpOnly`, `Secure`, `SameSite=Lax` cookies for the access and refresh credentials. Return a session result to the browser without JWTs. For upstream routes that require authentication, construct `Authorization: Bearer …` from the access cookie. The proxy refresh route reads the refresh cookie and sends it as JSON to `POST /auth/refresh`, then replaces the access cookie. Keep refresh cookies narrowly scoped where practical, clear credentials on logout, and prevent simultaneous refresh loops. Cookie clearing alone does not revoke the upstream refresh token. Verify login, refresh, an authenticated call, and `429` with `Retry-After` through the browser-facing proxy. |
+
+Cookie-backed browser writes need CSRF protection. Require an exact configured web origin for unsafe methods, including login, refresh, and logout, reject a missing or mismatched origin, and use a session-bound CSRF token for authenticated mutations. Do not allow state changes on GET. Treat SameSite as an additional control. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+Forward allowlisted data only. Do not pass browser cookies, raw authorization headers, `Host`, hop-by-hop headers, or client-supplied forwarding headers to FastAPI. Obtain client identity from the hosting provider's verified edge metadata and overwrite forwarding headers on the upstream hop. Restrict direct FastAPI access and configure Uvicorn to trust only the actual forwarding hops. Without a verified client-address path, requests can share the proxy's quota. T26 must verify isolation and spoof resistance through the actual deployed topology. [Uvicorn proxy configuration](https://uvicorn.dev/settings/)
+
+## Mandatory T26 pre-deployment gates
+
+All items below are open until verified. The local demo and frontend design can proceed independently of public deployment.
+
+- Verify Redis cold-start, burst, outage, and reconnect reliability under the deployment topology. Preserve fail-closed behavior and track unexpected `503` separately from quota denials.
+- Separate least-privilege database runtime and migration identities, and verify their grants.
+- Patch and scan the exact production container image digests before rollout.
+- Verify distributed authentication abuse protection and adopt a registration account-disclosure policy.
+- Implement and verify a refresh-token rotation or revocation strategy.
+- Verify trusted proxy boundaries and impose request-body size and connection controls at the edge.
+- Set database and Redis connection budgets across workers and replicas, including recovery bursts.
+- Protect `main` with required CI checks and reconcile the workflow with the direct-push rule in `AGENTS.md`.
+- Verify Google billing, quotas, attribution, and storage requirements. Keep live Google enrichment disabled until explicitly approved and verified.
+- Preserve visible OpenStreetMap attribution and availability of the applicable ODbL snapshot when publishing the dataset.
+- Verify visible synthetic-data labels on demo cafes, ratings, and reviews.

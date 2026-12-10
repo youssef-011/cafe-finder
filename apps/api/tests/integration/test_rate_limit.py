@@ -1,5 +1,7 @@
+import json
 import os
 from asyncio import gather, sleep, timeout
+from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from secrets import token_hex
@@ -95,7 +97,11 @@ async def test_atomic_shared_quotas_and_untrusted_forwarding(
         responses = await gather(
             *(client.get(NEARBY) for client in (first_client, second_client) * 10)
         )
-        assert sum(response.status_code == 200 for response in responses) == 3
+        histogram = Counter(response.status_code for response in responses)
+        assert sum(response.status_code == 200 for response in responses) == 3, (
+            histogram
+        )
+        assert set(histogram) == {200, 429}, histogram
         for response in responses:
             if response.status_code != 200:
                 assert_limited(response, 60)
@@ -301,7 +307,9 @@ async def test_google_budget_covers_retries_and_all_clients(
 
 
 async def test_redis_timeout_fails_closed_and_pool_recovers(
-    rate_settings: RateLimitSettings, stub_nearby: None
+    rate_settings: RateLimitSettings,
+    stub_nearby: None,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     app = application(rate_settings)
     assert rate_settings.redis_url is not None
@@ -315,6 +323,14 @@ async def test_redis_timeout_fails_closed_and_pool_recovers(
         unavailable = await client.get(NEARBY)
         assert unavailable.status_code == 503
         assert unavailable.json() == {"detail": "Request protection is unavailable."}
+        [message] = [
+            json.loads(record.getMessage())
+            for record in caplog.records
+            if "rate_limit.redis_failure" in record.getMessage()
+        ]
+        assert message["phase"] == "command"
+        assert message["failure"] in {"deadline_timeout", "socket_timeout"}
+        assert message["elapsed_ms"] >= 200
         assert (await client.get("/health")).status_code == 200
         await sleep(1)
         assert (await client.get(NEARBY)).status_code == 200

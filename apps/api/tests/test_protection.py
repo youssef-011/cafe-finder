@@ -8,10 +8,12 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr, ValidationError
 from redis.asyncio import Redis
+from redis.exceptions import MaxConnectionsError, ResponseError
 
+from app.clients.redis_pool import RateLimitPool, redis_pool
 from app.config import JwtSettings, PlacesSettings, RateLimitSettings
 from app.main import create_app
-from app.services.rate_limit import RateLimiter, RateLimitExceeded
+from app.services.rate_limit import RateLimiter, RateLimitExceeded, RateLimitUnavailable
 
 pytestmark = [pytest.mark.anyio, pytest.mark.rate_limit]
 
@@ -96,7 +98,17 @@ async def test_missing_configuration_fails_closed_and_logs_only_templates(
     assert all("private-" not in message for message in server_messages)
 
 
-async def test_redis_connection_refusal_blocks_all_authentication_operations() -> None:
+def redis_failures(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]:
+    return [
+        json.loads(record.getMessage())
+        for record in caplog.records
+        if "rate_limit.redis_failure" in record.getMessage()
+    ]
+
+
+async def test_redis_connection_refusal_blocks_all_authentication_operations(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     with socket(AF_INET, SOCK_STREAM) as unavailable:
         unavailable.bind(("127.0.0.1", 0))
         port = unavailable.getsockname()[1]
@@ -124,3 +136,54 @@ async def test_redis_connection_refusal_blocks_all_authentication_operations() -
                 }
             assert (await client.get("/me")).status_code == 503
             assert (await client.get("/health")).status_code == 200
+    failures = redis_failures(caplog)
+    assert len(failures) == 4
+    assert {item["phase"] for item in failures} == {"establishment"}
+    assert all(
+        item["failure"] in {"connection_error", "deadline_timeout", "socket_timeout"}
+        for item in failures
+    )
+
+
+@pytest.mark.parametrize(
+    ("phase", "code", "error"),
+    [
+        ("acquisition", "pool_exhausted", MaxConnectionsError),
+        ("command", "redis_reply_error", ResponseError),
+    ],
+)
+async def test_redis_failure_diagnostics_are_sanitized(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    phase: str,
+    code: str,
+    error: type[Exception],
+) -> None:
+    def unavailable() -> None:
+        raise error("private-error")
+
+    async def denied(*_args: object) -> int:
+        raise error("private-error")
+
+    settings = RateLimitSettings(_env_file=None, key_secret=SecretStr("aa" * 32))
+    async with redis_pool(SecretStr("redis://127.0.0.1:1"), rate_limit=True) as redis:
+        pool = redis.connection_pool
+        assert isinstance(pool, RateLimitPool)
+        if phase == "acquisition":
+            monkeypatch.setattr(pool, "get_available_connection", unavailable)
+        else:
+            monkeypatch.setattr(redis, "eval", denied)
+        with pytest.raises(RateLimitUnavailable):
+            await RateLimiter(settings, redis).check("catalogue", "private-identity")
+    [failure] = redis_failures(caplog)
+    assert (failure["phase"], failure["failure"]) == (phase, code)
+    assert set(failure) == {
+        "event",
+        "policy",
+        "phase",
+        "failure",
+        "elapsed_ms",
+        "checkout_ms",
+        "establishment_ms",
+    }
+    assert "private-" not in caplog.text

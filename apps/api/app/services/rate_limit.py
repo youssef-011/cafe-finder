@@ -1,14 +1,35 @@
 import hmac
+import json
+import logging
 from asyncio import timeout
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from time import perf_counter
 from typing import Literal
 
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from redis.exceptions import (
+    AuthenticationError,
+    MaxConnectionsError,
+    RedisError,
+    ResponseError,
+)
+from redis.exceptions import (
+    ConnectionError as RedisConnectionError,
+)
+from redis.exceptions import (
+    TimeoutError as RedisTimeoutError,
+)
 
-from app.clients.redis_pool import REDIS_TIMEOUT_SECONDS, redis_pool
+from app.clients.redis_pool import (
+    REDIS_TIMEOUT_SECONDS,
+    RedisTiming,
+    redis_pool,
+    redis_timing,
+)
 from app.config import RateLimitSettings
+
+logger = logging.getLogger("uvicorn.error")
 
 type Policy = Literal[
     "registration", "login", "refresh", "session", "catalogue", "write", "google"
@@ -94,13 +115,50 @@ class RateLimiter:
                 ]
             )
 
+        timing = RedisTiming()
+        token = redis_timing.set(timing)
+        started = perf_counter()
+        deadline = timeout(REDIS_TIMEOUT_SECONDS)
         try:
-            async with timeout(REDIS_TIMEOUT_SECONDS):
+            async with deadline:
                 wait = await self._redis.eval(_ADMIT, len(keys), *keys, *args)
-        except (RedisError, TimeoutError):
+            if type(wait) is not int or wait < 0:
+                failure = "invalid_reply"
+            else:
+                failure = None
+        except (RedisError, TimeoutError) as exc:
+            if deadline.expired():
+                failure = "deadline_timeout"
+            elif isinstance(exc, (RedisTimeoutError, TimeoutError)):
+                failure = "socket_timeout"
+            elif isinstance(exc, MaxConnectionsError):
+                failure = "pool_exhausted"
+            elif isinstance(exc, AuthenticationError):
+                failure = "authentication"
+            elif isinstance(exc, RedisConnectionError):
+                failure = "connection_error"
+            elif isinstance(exc, ResponseError):
+                failure = "redis_reply_error"
+            else:
+                failure = "redis_error"
+        finally:
+            redis_timing.reset(token)
+        if failure is not None:
+            elapsed_ms = (perf_counter() - started) * 1000
+            logger.warning(
+                json.dumps(
+                    {
+                        "event": "rate_limit.redis_failure",
+                        "policy": policy,
+                        "phase": timing.failure_phase or timing.phase,
+                        "failure": failure,
+                        "elapsed_ms": round(elapsed_ms, 2),
+                        "checkout_ms": round(timing.acquisition_ms, 2),
+                        "establishment_ms": round(timing.establishment_ms, 2),
+                    }
+                )
+            )
             raise RateLimitUnavailable from None
-        if type(wait) is not int or wait < 0:
-            raise RateLimitUnavailable
         if wait:
             raise RateLimitExceeded((wait + 999) // 1000)
 
@@ -110,5 +168,5 @@ async def open_rate_limiter(settings: RateLimitSettings) -> AsyncIterator[RateLi
     if settings.redis_url is None or settings.key_secret is None:
         yield RateLimiter(settings, None)
         return
-    async with redis_pool(settings.redis_url) as redis:
+    async with redis_pool(settings.redis_url, rate_limit=True) as redis:
         yield RateLimiter(settings, redis)

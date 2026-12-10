@@ -7,13 +7,16 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
-from app.config import JwtSettings
+from app.config import API_DIR, ROOT_ENV, JwtSettings, Settings
 from app.main import create_app
 
 
 @pytest.fixture(autouse=True)
 def isolate_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setitem(
+        Settings.model_config, "env_file", (tmp_path / "root.env", tmp_path / "api.env")
+    )
     monkeypatch.delenv("CAFE_FINDER_APP_NAME", raising=False)
     monkeypatch.delenv("CAFE_FINDER_ENVIRONMENT", raising=False)
 
@@ -47,9 +50,17 @@ async def test_health_rejects_post(client: AsyncClient) -> None:
 async def test_settings_load_dotenv_and_process_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    (tmp_path / ".env").write_text(
+    (tmp_path / "root.env").write_text(
+        "CAFE_FINDER_APP_NAME=Root Cafe API\nCAFE_FINDER_ENVIRONMENT=development\n",
+        encoding="utf-8",
+    )
+    assert Settings().app_name == "Root Cafe API"
+    (tmp_path / "api.env").write_text(
         "CAFE_FINDER_APP_NAME=Local Cafe API\nCAFE_FINDER_ENVIRONMENT=development\n",
         encoding="utf-8",
+    )
+    (tmp_path / ".env").write_text(
+        "CAFE_FINDER_APP_NAME=Ignored Cafe API\n", encoding="utf-8"
     )
     monkeypatch.setenv("CAFE_FINDER_ENVIRONMENT", "test")
     caplog.set_level(logging.INFO, logger="uvicorn.error")
@@ -64,6 +75,11 @@ async def test_settings_load_dotenv_and_process_environment(
         if record.name == "uvicorn.error"
     ]
     assert startup_events == [{"event": "api.started", "environment": "test"}]
+
+
+def test_default_app_dotenv_paths_are_anchored() -> None:
+    assert ROOT_ENV.is_absolute() and API_DIR.is_absolute()
+    assert ROOT_ENV.parent == API_DIR.parents[1]
 
 
 def test_invalid_environment_prevents_app_creation(

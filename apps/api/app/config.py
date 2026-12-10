@@ -6,11 +6,14 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+API_DIR = Path(__file__).resolve().parents[1]
+ROOT_ENV = API_DIR.parents[1] / ".env"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CAFE_FINDER_",
-        env_file=".env",
+        env_file=(ROOT_ENV, API_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
