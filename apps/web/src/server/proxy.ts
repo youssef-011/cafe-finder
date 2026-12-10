@@ -1,0 +1,92 @@
+import "server-only";
+import { readHealth, readProblem, readProfile } from "../api/contracts.ts";
+import { readOrigin } from "./config.ts";
+import { permitsWrite, readAccess } from "./session.ts";
+
+const routes = {
+  health: { path: "/health", read: readHealth, requiresSession: false },
+  me: { path: "/me", read: readProfile, requiresSession: true },
+} as const;
+const forwardedResponseHeaders = ["retry-after", "www-authenticate", "allow"];
+const upstreamDeadlineMs = 3_000;
+
+type ProxyOptions = {
+  upstream: string | undefined;
+  webOrigin: string | undefined;
+  fetchUpstream?: typeof fetch;
+};
+
+function responseHeaders(upstream?: Headers): Headers {
+  const headers = new Headers({ "cache-control": "no-store" });
+  for (const name of forwardedResponseHeaders) {
+    const value = upstream?.get(name);
+    if (value !== null && value !== undefined) headers.set(name, value);
+  }
+  return headers;
+}
+
+function reply(head: boolean, status: number, payload: object | null, headers = responseHeaders()) {
+  if (head || payload === null) return new Response(null, { status, headers });
+  return Response.json(payload, { status, headers });
+}
+
+export async function proxyRequest(resource: string, request: Request, options: ProxyOptions): Promise<Response> {
+  const head = request.method === "HEAD";
+  if (resource !== "health" && resource !== "me") {
+    return reply(head, 404, { detail: "API route not found." });
+  }
+
+  const route = routes[resource];
+  const access = readAccess(request);
+  if (request.method !== "GET" && !head) {
+    if (request.method !== "OPTIONS" && !permitsWrite(request, readOrigin(options.webOrigin), access)) {
+      return reply(head, 403, { detail: "Request origin or CSRF token is invalid." });
+    }
+    const headers = responseHeaders();
+    headers.set("allow", "GET, HEAD");
+    return reply(head, 405, { detail: "Method not allowed." }, headers);
+  }
+  if (new URL(request.url).search) return reply(head, 422, { detail: "This route accepts no query parameters." });
+  if (route.requiresSession && !access) {
+    const headers = responseHeaders();
+    headers.set("www-authenticate", "Bearer");
+    return reply(head, 401, { detail: "Authentication required." }, headers);
+  }
+
+  const origin = readOrigin(options.upstream);
+  const unavailable = { detail: "The cafe service is temporarily unavailable." };
+  if (!origin) return reply(head, 503, unavailable);
+
+  const headers = new Headers({ accept: "application/json" });
+  if (route.requiresSession && access) headers.set("authorization", `Bearer ${access}`);
+
+  try {
+    const upstream = await (options.fetchUpstream ?? fetch)(new URL(route.path, origin), {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(upstreamDeadlineMs),
+    });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      await upstream.body?.cancel();
+      return reply(head, 503, unavailable);
+    }
+    const outgoing = responseHeaders(upstream.headers);
+    if (head || upstream.status === 204 || upstream.status === 205) {
+      await upstream.body?.cancel();
+      return reply(head, upstream.status, null, outgoing);
+    }
+
+    const payload: unknown = await upstream.json().catch(() => null);
+    if (!upstream.ok) {
+      const fallback = upstream.status === 429 ? { detail: "Rate limit exceeded." } : unavailable;
+      return reply(head, upstream.status, readProblem(payload) ?? fallback, outgoing);
+    }
+
+    const data = route.read(payload);
+    return data ? reply(head, upstream.status, data, outgoing) : reply(head, 503, unavailable);
+  } catch {
+    return reply(head, 503, unavailable);
+  }
+}

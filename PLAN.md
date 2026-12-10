@@ -28,7 +28,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T18 Generate 3 reference directions (Stitch / taste image-to-code), pick one, record why in `docs/design-decisions.md`
 
 ## Phase 3 — Frontend
-- [ ] T19 Next.js setup, design tokens from `DESIGN.md`, fonts, layout shell
+- [x] T19 Next.js setup, design tokens from `DESIGN.md`, fonts, layout shell
 - [ ] T20 Map + nearby list screen (mobile-first, bottom sheet on phones)
 - [ ] T21 Cafe detail page + reviews UI
 - [ ] T22 Auth screens + favorites

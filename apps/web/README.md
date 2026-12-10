@@ -1,3 +1,48 @@
 # Web app
 
-The Next.js app will provide the mobile-first café discovery experience. It will fetch café data through the Cafe Finder API.
+Cafe Finder uses Next.js App Router, React, strict TypeScript, and Tailwind. The shell follows the [approved Urban Coffee Editorial direction](../../docs/design-decisions.md). The [design system](../../DESIGN.md) defines its tokens and accessible states.
+
+## Run locally
+
+Use Node.js 24 LTS and npm. From `apps/web`, run `npm ci`, copy `.env.example` to the ignored `.env.local`, and run `npm run dev`. Open `http://localhost:3000`. Start FastAPI by following the [API setup](../api/README.md) to use the shell's service-status control. FastAPI liveness works independently of PostgreSQL and Redis.
+
+| Server environment variable | Local example | Purpose |
+| --- | --- | --- |
+| `CAFE_FINDER_API_ORIGIN` | `http://127.0.0.1:8000` | Fixed FastAPI origin. HTTPS is required outside loopback. Paths, credentials, and query strings are rejected. |
+| `CAFE_FINDER_WEB_ORIGIN` | `http://localhost:3000` | Exact browser origin accepted for unsafe requests. |
+
+Keep both variables server-only. Neither belongs under `NEXT_PUBLIC_*`. Use an explicit environment configuration for each deployment.
+
+## Boundaries
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/app` | App Router routes, layout, local assets, and global design tokens |
+| `src/components` | Shared semantic UI primitives |
+| `src/features` | User-facing feature code. The service check is interactive and hydrated on the client. The surrounding shell is server-rendered. |
+| `src/api` | Typed transport and response decoders safe to import on either side |
+| `src/server` | Server-only configuration, session policy, and FastAPI transport |
+
+Fraunces and Manrope are self-hosted using `next/font/local`. The CSS loads a separate Noto Sans Arabic subset when Arabic content requires it. The font files and corresponding SIL Open Font License notices are in `src/app/fonts`. The hero is a generated illustration of a fictional cafe and visibly labeled as such. It serves the shell and is separate from T18 reference boards and eventual portfolio assets.
+
+## Same-origin API
+
+`GET` and `HEAD` for `/api/health` and `/api/me` are the only proxy operations. Requests to `/api/me` require the access cookie. The proxy constructs the corresponding Bearer header on the server. A fixed route table maps requests to FastAPI, with a three-second deadline and no automatic retries. Query strings on the current routes are rejected. The proxy refuses redirects and forwards only JSON requests, never browser-supplied identity or forwarding headers.
+
+Responses preserve application status codes, JSON error details, `Retry-After`, `WWW-Authenticate`, and `Allow` as applicable. Responses are `no-store` and no-content responses have no body. Missing configuration and network failures return a sanitized `503`. A backend quota denial stays `429`. The interface asks the user to retry after the indicated wait and keeps rate limits distinct from an outage.
+
+The server defines host-only `HttpOnly`, `Secure`, `SameSite=Lax` cookie settings. Access uses a `__Host-` cookie with root path, and refresh uses a `__Secure-` cookie scoped to `/api/auth/refresh`. Unsafe handlers verify the configured origin and bind the `X-CSRF-Token` to the current access cookie when authenticated. T22 owns credential submission, token storage, access-cookie replacement at refresh, session-bound CSRF delivery and refresh protection, and logout. Account mutations must require a validated session in addition to the origin and CSRF checks. See the [proxy architecture and deployment gates](../../docs/architecture.md#same-origin-browser-integration).
+
+## Verification
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm exec -- playwright install chromium
+npm run test:browser
+```
+
+The browser suite starts the production shell on loopback. It covers reflow at 360, 768, and 1280 px, keyboard access, visible focus, reduced motion, computed contrast, actual local font requests and Arabic shaping, and status feedback. The service-status UI scenarios use mocked responses. The unit suite covers the server transport and session boundary. To use an existing supported Chrome installation for local browser checks, set `PLAYWRIGHT_CHANNEL=chrome`.
