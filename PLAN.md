@@ -4,7 +4,7 @@ One task = one prompt = one commit. Do them in order.
 
 ## Phase 0 — Foundation
 - [x] T0  Git setup by Codex: `git init` (branch `main`), create the public GitHub repo `cafe-finder` with `gh repo create`, add `origin`, commit `AGENTS.md` + `PLAN.md`, push
-- [ ] T1  Init monorepo (`apps/api`, `apps/web`, `docs`), `.gitignore`, `.editorconfig`, root README skeleton
+- [x] T1  Init monorepo (`apps/api`, `apps/web`, `docs`), `.gitignore`, `.editorconfig`, root README skeleton
 - [ ] T2  API skeleton: FastAPI app, config via env, `/health`, pytest setup, ruff + mypy
 - [ ] T3  Docker Compose: Postgres+PostGIS (+ Redis), `.env.example`
 - [ ] T4  DB layer: SQLAlchemy 2, Alembic, base model, first migration
