@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -42,3 +43,57 @@ class JwtSettings(BaseSettings):
                 "JWT signing key must contain exactly 64 hexadecimal characters"
             )
         return secret
+
+
+class PlacesSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="CAFE_FINDER_PLACES_",
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    api_key: SecretStr | None = None
+    redis_url: SecretStr | None = None
+    timeout_seconds: float = Field(default=3, ge=0.1, le=10)
+    max_attempts: int = Field(default=3, ge=1, le=3)
+    id_cache_ttl_seconds: int = Field(default=86_400, ge=1, le=2_592_000)
+
+    @field_validator("api_key")
+    @classmethod
+    def validate_api_key(cls, key: SecretStr | None) -> SecretStr | None:
+        if key is not None and not re.fullmatch(
+            r"[A-Za-z0-9_-]+", key.get_secret_value()
+        ):
+            raise ValueError(
+                "Places API key must contain only letters, digits, hyphens or underscores"
+            )
+        return key
+
+    @field_validator("redis_url")
+    @classmethod
+    def validate_redis_url(cls, url: SecretStr | None) -> SecretStr | None:
+        if url is None:
+            return None
+        raw_url = url.get_secret_value()
+        message = "Places Redis URL must be a redis:// or rediss:// host with an optional database number"
+        try:
+            parts = urlsplit(raw_url)
+            port = parts.port
+        except ValueError:
+            raise ValueError(message) from None
+        if (
+            parts.scheme not in {"redis", "rediss"}
+            or not parts.hostname
+            or port == 0
+            or not re.fullmatch(r"(?:/[0-9]+)?", parts.path)
+            or "?" in raw_url
+            or "#" in raw_url
+            or any(
+                char.isspace() or ord(char) < 32 or ord(char) == 127 for char in raw_url
+            )
+        ):
+            raise ValueError(message)
+        return url

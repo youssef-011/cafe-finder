@@ -72,6 +72,16 @@ The durable catalogue is for data collected independently or licensed for perman
 
 Downgrading `0003_create_cafes` drops the cafe table and its data. The integration suite exercises the upgrade from `0002_create_users`, downgrade, and re-upgrade in a disposable database.
 
+## Google Places and Redis
+
+The backend exposes a reusable Places API (New) client through the application lifespan. The ID-resolution operation requests only `id`. The live Place Details operation requests `id`, `displayName`, `formattedAddress`, `location`, and `attributions`. This opts into the Place Details Pro tier for `displayName` and leaves higher-tier features such as ratings, reviews, and opening hours out of the request. The backend preserves third-party attribution text and links for display alongside the required Google Maps attribution. Check the map-use requirements for your billing region before displaying results. [Places API field masks](https://developers.google.com/maps/documentation/places/web-service/place-details) · [Attribution policy](https://developers.google.com/maps/documentation/places/web-service/policies)
+
+**Storage.** Google place IDs may be retained indefinitely under the place ID exemption. The standard and EEA Places terms allow temporary latitude and longitude caching for up to 30 consecutive calendar days, with deletion afterward. Redis stores only ID-resolution responses, using a versioned namespace and a 24-hour TTL that is not renewed on reads. Live details, including coordinates and attribution, stay out of Redis and the independent `cafes` catalogue. A cache miss or Redis outage triggers a live ID lookup. A TTL alone does not make other Google content eligible for storage. [Place ID exemption](https://developers.google.com/maps/documentation/places/web-service/place-id) · [Standard terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [EEA terms](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms)
+
+**Manual setup.** In a Google Cloud project with billing configured, enable **Places API (New)**. Create a backend key restricted to that API and to the backend's public egress IP addresses. Put it in `CAFE_FINDER_PLACES_API_KEY` in the ignored root `.env` or inject it through the server's secret manager. The client sends it in the `X-Goog-Api-Key` header. Configure `CAFE_FINDER_PLACES_REDIS_URL` to enable caching. The Compose Redis URL is `redis://127.0.0.1:6379/0` with the default port. Use `rediss://` for a remote TLS-enabled Redis service. An unset API key leaves the Places client disabled. [Google Cloud key setup](https://developers.google.com/maps/documentation/places/web-service/get-api-key) · [API key security](https://developers.google.com/maps/api-security-best-practices)
+
+Optional environment settings are `CAFE_FINDER_PLACES_TIMEOUT_SECONDS` (default 3, range 0.1–10), `CAFE_FINDER_PLACES_MAX_ATTEMPTS` (default 3, range 1–3), and `CAFE_FINDER_PLACES_ID_CACHE_TTL_SECONDS` (default 86400, range 1–2592000). Each Google attempt has a wall-clock deadline. Network failures, timeouts, and selected transient HTTP statuses retry with exponential backoff. Quota, authentication, validation, redirect, and malformed-response failures return immediately as sanitized errors. Redis commands have a short deadline, and the HTTP client and Redis pool close on application shutdown.
+
 ## Verification
 
 GitHub Actions runs these commands on Python 3.12 for pushes to `main` and pull requests targeting `main`. CI provides an isolated PostGIS service. Each integration test creates a uniquely named database from `template0` and deletes only that database when it finishes. Redis is independent of registration.
@@ -85,3 +95,5 @@ uv run --locked mypy
 ```
 
 For local integration tests, use a separate disposable PostGIS container with `POSTGRES_USER` and `POSTGRES_DB` set to `cafe_finder_test`. Publish container port 5432 to a free loopback port other than 5432, and set `CAFE_FINDER_TEST_POSTGRES_PORT` to that port and `CAFE_FINDER_TEST_POSTGRES_PASSWORD` to that container's password before running pytest. Without these opt-in variables the integration tests are skipped. The tests do not use the development `.env` or its database.
+
+For the Redis integration test, publish a disposable Redis container's port 6379 to a free loopback port other than 6379 and set `CAFE_FINDER_TEST_REDIS_PORT`. CI supplies both dedicated services. Google requests are mocked in both unit and integration tests.

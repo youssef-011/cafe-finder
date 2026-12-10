@@ -28,6 +28,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli -e ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     defaults:
       run:
         working-directory: apps/api
@@ -53,6 +62,7 @@ jobs:
         env:
           CAFE_FINDER_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
           CAFE_FINDER_TEST_POSTGRES_PASSWORD: integration-only-password
+          CAFE_FINDER_TEST_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
         run: uv run --locked pytest
 
       - name: Lint with Ruff

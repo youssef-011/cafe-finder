@@ -14,7 +14,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T6  Users model + register endpoint (argon2) + tests
 - [x] T7  Login + JWT access/refresh + `/me` + tests
 - [x] T8  Cafe model (PostGIS point, name, address, rating, price level, tags, google_place_id)
-- [ ] T9  Google Places client (server-side only) + response caching with TTL
+- [x] T9  Google Places client (server-side only) + response caching with TTL
 - [ ] T10 `GET /cafes/nearby?lat&lng&radius` using PostGIS distance query + pagination
 - [ ] T11 `GET /cafes/{id}` + search by name/tag
 - [ ] T12 Favorites (add/remove/list) per user

@@ -7,7 +7,8 @@ from secrets import token_urlsafe
 from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
-from app.config import JwtSettings, Settings
+from app.clients.google_places import open_google_places
+from app.config import JwtSettings, PlacesSettings, Settings
 from app.db import Database, DatabaseSettings
 from app.routers.auth import (
     invalid_authentication_handler,
@@ -29,9 +30,11 @@ logger = logging.getLogger("uvicorn.error")
 def create_app(
     database_settings: DatabaseSettings | None = None,
     jwt_settings: JwtSettings | None = None,
+    places_settings: PlacesSettings | None = None,
 ) -> FastAPI:
     settings = Settings()
     signing = jwt_settings if jwt_settings is not None else JwtSettings()
+    places_config = places_settings if places_settings is not None else PlacesSettings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -53,7 +56,9 @@ def create_app(
             json.dumps({"event": "api.started", "environment": settings.environment})
         )
         try:
-            yield
+            async with open_google_places(places_config) as places:
+                app.state.google_places = places
+                yield
         finally:
             await run_in_threadpool(database.dispose)
 
