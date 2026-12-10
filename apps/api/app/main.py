@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException
 from app.clients.google_places import open_google_places
 from app.config import JwtSettings, PlacesSettings, RateLimitSettings, Settings
 from app.db import Database, DatabaseSettings
+from app.openapi import DESCRIPTION, INTERNAL_ERROR, TAGS
 from app.routers.auth import (
     invalid_authentication_handler,
     unavailable_authentication_handler,
@@ -102,7 +103,13 @@ def create_app(
         finally:
             await run_in_threadpool(database.dispose)
 
-    app = FastAPI(title=settings.app_name, lifespan=lifespan)
+    app = FastAPI(
+        title=settings.app_name,
+        lifespan=lifespan,
+        description=DESCRIPTION,
+        openapi_tags=TAGS,
+        responses=INTERNAL_ERROR,
+    )
     app.add_middleware(RequestLogMiddleware)
     app.add_exception_handler(HTTPException, http_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)

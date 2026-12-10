@@ -16,9 +16,6 @@ from app.services.rate_limit import Policy, RateLimiter, RateLimitExceeded
 
 logger = logging.getLogger("uvicorn.error")
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
-RATE_LIMIT_RESPONSE: dict[int | str, dict[str, object]] = {
-    429: {"model": ErrorResponse}
-}
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:

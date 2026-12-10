@@ -1,11 +1,23 @@
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Body, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 
-from app.routers.protection import RATE_LIMIT_RESPONSE, get_rate_limiter, limit_client
+from app.openapi import (
+    ACCESS_EXAMPLE,
+    CREDENTIALS_EXAMPLE,
+    INVALID_AUTH,
+    NO_STORE_HEADER,
+    RATE_LIMITED,
+    REFRESH_EXAMPLE,
+    USER_EXAMPLE,
+    error_doc,
+    json_example,
+    unavailable,
+)
+from app.routers.protection import get_rate_limiter, limit_client
 from app.routers.validation import RedactedValidationRoute
 from app.schemas.auth import AccessTokenResponse, RefreshRequest, TokenPairResponse
 from app.schemas.user import ErrorResponse, UserCredentials, UserResponse
@@ -13,7 +25,16 @@ from app.services.authentication import AuthenticationService, AuthenticationUna
 from app.services.tokens import InvalidAuthentication
 
 router = APIRouter(tags=["authentication"], route_class=RedactedValidationRoute)
-bearer = HTTPBearer(auto_error=False)
+bearer = HTTPBearer(
+    auto_error=False,
+    bearerFormat="JWT",
+    description="Access JWT from POST /auth/login or POST /auth/refresh.",
+)
+AUTH_VALIDATION = error_doc(
+    "The JSON body is missing or invalid.",
+    RedactedValidationRoute.validation_message,
+)
+AUTH_UNAVAILABLE = unavailable("Authentication is unavailable.")
 
 
 def get_authentication_service(request: Request) -> AuthenticationService:
@@ -62,16 +83,27 @@ async def unavailable_authentication_handler(
 
 @router.post(
     "/auth/login",
+    summary="Sign in and issue tokens",
+    description=(
+        "Use the registered email and password to obtain an access JWT and a refresh JWT. "
+        "An unknown email and an incorrect password produce the same error."
+    ),
     dependencies=[Depends(limit_client("login"))],
     responses={
-        **RATE_LIMIT_RESPONSE,
-        401: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        200: {
+            **json_example(
+                "Access and refresh tokens.", ACCESS_EXAMPLE | REFRESH_EXAMPLE
+            ),
+            "headers": NO_STORE_HEADER,
+        },
+        401: INVALID_AUTH,
+        422: AUTH_VALIDATION,
+        429: RATE_LIMITED,
+        503: AUTH_UNAVAILABLE,
     },
 )
 def login(
-    credentials: UserCredentials,
+    credentials: Annotated[UserCredentials, Body(openapi_examples=CREDENTIALS_EXAMPLE)],
     response: Response,
     service: Annotated[AuthenticationService, Depends(get_authentication_service)],
 ) -> TokenPairResponse:
@@ -81,16 +113,27 @@ def login(
 
 @router.post(
     "/auth/refresh",
+    summary="Issue a new access token",
+    description=(
+        "Send a valid refresh JWT in the JSON body. The response contains only a new access JWT. "
+        "The same refresh JWT remains usable until expiration."
+    ),
     dependencies=[Depends(limit_client("refresh"))],
     responses={
-        **RATE_LIMIT_RESPONSE,
-        401: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        200: {
+            **json_example("New access token.", ACCESS_EXAMPLE),
+            "headers": NO_STORE_HEADER,
+        },
+        401: INVALID_AUTH,
+        422: AUTH_VALIDATION,
+        429: RATE_LIMITED,
+        503: AUTH_UNAVAILABLE,
     },
 )
 def refresh(
-    body: RefreshRequest,
+    body: Annotated[
+        RefreshRequest, Body(openapi_examples={"example": {"value": REFRESH_EXAMPLE}})
+    ],
     response: Response,
     service: Annotated[AuthenticationService, Depends(get_authentication_service)],
 ) -> AccessTokenResponse:
@@ -100,10 +143,13 @@ def refresh(
 
 @router.get(
     "/me",
+    summary="Read the current account",
+    description="Resolve the access token's subject and return the current account profile.",
     responses={
-        **RATE_LIMIT_RESPONSE,
-        401: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        200: json_example("The authenticated user's profile.", USER_EXAMPLE),
+        401: INVALID_AUTH,
+        429: RATE_LIMITED,
+        503: AUTH_UNAVAILABLE,
     },
 )
 def me(user: Annotated[UserResponse, Depends(get_current_user)]) -> UserResponse:

@@ -1,10 +1,18 @@
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 
-from app.routers.protection import RATE_LIMIT_RESPONSE, limit_client
+from app.openapi import (
+    CREDENTIALS_EXAMPLE,
+    RATE_LIMITED,
+    USER_EXAMPLE,
+    error_doc,
+    json_example,
+    unavailable,
+)
+from app.routers.protection import limit_client
 from app.routers.validation import RedactedValidationRoute
-from app.schemas.user import ErrorResponse, UserRegistration, UserResponse
+from app.schemas.user import UserRegistration, UserResponse
 from app.services.registration import (
     DuplicateEmail,
     RegistrationService,
@@ -25,17 +33,29 @@ def get_registration_service(request: Request) -> RegistrationService:
 
 @router.post(
     "/register",
+    summary="Register a new account",
+    description=(
+        "Register with an email and a 15–128 character password. "
+        "The email is normalized for case-insensitive uniqueness. Sign in to obtain tokens."
+    ),
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(limit_client("registration"))],
     responses={
-        **RATE_LIMIT_RESPONSE,
-        409: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        201: json_example("The new account profile.", USER_EXAMPLE),
+        409: error_doc(
+            "The normalized email is already in use.", "Email is already registered."
+        ),
+        422: error_doc(
+            "Invalid registration fields.", RegistrationRoute.validation_message
+        ),
+        429: RATE_LIMITED,
+        503: unavailable("Registration is unavailable."),
     },
 )
 def register_user(
-    registration: UserRegistration,
+    registration: Annotated[
+        UserRegistration, Body(openapi_examples=CREDENTIALS_EXAMPLE)
+    ],
     service: Annotated[RegistrationService, Depends(get_registration_service)],
 ) -> UserResponse:
     try:

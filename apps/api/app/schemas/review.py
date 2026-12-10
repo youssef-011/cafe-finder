@@ -47,8 +47,12 @@ class ReviewResponse(BaseModel):
 class ReviewPageQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=MAX_CAFE_OFFSET)
+    limit: int = Field(
+        default=20, ge=1, le=100, description="Maximum page size.", examples=[20]
+    )
+    offset: int = Field(
+        default=0, ge=0, le=MAX_CAFE_OFFSET, description="Rows to skip.", examples=[0]
+    )
 
 
 class ReviewRating(BaseModel):

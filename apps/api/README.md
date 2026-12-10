@@ -1,13 +1,39 @@
 # API
 
-The FastAPI backend runs on Python 3.12. Use [uv](https://docs.astral.sh/uv/) to install the locked dependencies and run the server from `apps/api`.
+The FastAPI backend runs on Python 3.12. Install Docker with Compose and [uv](https://docs.astral.sh/uv/). From the repository root, copy `.env.example` to the ignored `.env` and set the database password and rate-limit secret. Set a separate JWT signing key to enable login and protected operations. Start PostgreSQL/PostGIS and Redis with `docker compose up -d --wait`. The [local services guide](../../README.md#local-services) includes service checks and shutdown commands.
+
+From `apps/api`, install the locked dependencies, migrate the database, and start the API.
 
 ```sh
-uv sync --locked
+uv sync --locked --dev
+uv run --locked alembic upgrade head
 uv run --locked uvicorn app.main:create_app --factory --reload --no-proxy-headers --no-access-log
 ```
 
-Open <http://127.0.0.1:8000/docs> for the interactive API reference. `GET /health` returns HTTP 200 and `{"status":"ok"}` when the API can serve requests. This is a liveness endpoint and requires no external services.
+The local server provides [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc), and the [OpenAPI 3.1 document](http://127.0.0.1:8000/openapi.json). `GET /health` returns `200` and `{"status":"ok"}` without contacting external services. [Backend architecture](../../docs/architecture.md)
+
+## Endpoint reference
+
+| Method and path | Input or access | Success |
+| --- | --- | --- |
+| `GET /health` | Public | `200` liveness |
+| `POST /users/register` | Email and password JSON | `201` account profile |
+| `POST /auth/login` | Email and password JSON | `200` access and refresh tokens |
+| `POST /auth/refresh` | Refresh token in JSON | `200` new access token |
+| `GET /me` | Bearer access token | `200` account profile |
+| `GET /cafes/nearby` | Public. `lat`, `lng`, `radius`, and optional page parameters | `200` nearby cafes and distances |
+| `GET /cafes/search` | Public. `q` or `tag`, plus optional filters, sort, and page parameters | `200` catalogue matches |
+| `GET /cafes/{id}` | Public. Optional `include_google=true` | `200` cafe and enrichment status |
+| `GET /favorites` | Bearer access token | `200` caller's favorites |
+| `PUT /favorites/{cafe_id}` | Bearer access token | `204` saved |
+| `DELETE /favorites/{cafe_id}` | Bearer access token | `204` unsaved |
+| `GET /cafes/{cafe_id}/reviews` | Public | `200` review page and app-rating aggregate |
+| `POST /cafes/{cafe_id}/reviews` | Bearer access token and review JSON | `201` created review |
+| `GET /cafes/{cafe_id}/reviews/{review_id}` | Public | `200` review |
+| `PUT /cafes/{cafe_id}/reviews/{review_id}` | Owner's access token and review JSON | `200` updated review |
+| `DELETE /cafes/{cafe_id}/reviews/{review_id}` | Owner's access token | `204` deleted |
+
+A `204` response has an empty body. Error responses use `{"detail":"message"}`. Handle `401` for invalid credentials or tokens, `404` for missing resources or failed review ownership checks, `409` for duplicate email or review, `422` for invalid input, `429` for exhausted quota, and `503` for unavailable services including request protection. `401` includes the Bearer challenge and `429` includes `Retry-After` in seconds. An unsupported method returns `405` with `Allow`. Unexpected failures return a generic `500`. Use the generated schema for each operation's response codes and examples.
 
 ## User registration
 
@@ -39,12 +65,25 @@ Access tokens default to 900 seconds and refresh tokens to 604800 seconds. Overr
 
 ## Environment settings
 
-Set these in the process environment or in an optional `apps/api/.env` file. Process environment variables take precedence.
+Database, JWT, Places, rate-limit, and seed settings load from the repository root `.env`. App name and environment also support a working-directory `.env` when running the API. Process variables take precedence. Values such as Redis URLs with credentials and signing keys belong in the ignored settings file or a secret manager.
 
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `CAFE_FINDER_APP_NAME` | `Cafe Finder API` | Title in the OpenAPI docs |
-| `CAFE_FINDER_ENVIRONMENT` | `development` | Startup log environment label. Accepts `development`, `test`, or `production`. |
+| Variable | Default or requirement |
+| --- | --- |
+| `CAFE_FINDER_APP_NAME` | `Cafe Finder API` |
+| `CAFE_FINDER_ENVIRONMENT` | `development`. Also accepts `test` and `production`. |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | `127.0.0.1`, `5432` |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database and user default to `cafe_finder`. A nonempty password is required for database operations and Compose. |
+| `REDIS_PORT` | Compose publishes Redis on loopback port `6379`. Update the configured Redis URLs if this changes. |
+| `CAFE_FINDER_JWT_SECRET` | Required for token issuance and protected operations. Use 64 random hexadecimal characters. |
+| `CAFE_FINDER_JWT_ACCESS_TTL_SECONDS`, `CAFE_FINDER_JWT_REFRESH_TTL_SECONDS` | `900` and `604800`, respectively |
+| `CAFE_FINDER_RATE_REDIS_URL`, `CAFE_FINDER_RATE_KEY_SECRET` | Both required for limited routes. The Compose example uses `redis://127.0.0.1:6379/1` and requires a separate 64-character hexadecimal secret. |
+| `CAFE_FINDER_RATE_NAMESPACE`, `CAFE_FINDER_RATE_WINDOW_SECONDS` | `default` and `60`, respectively |
+| `CAFE_FINDER_RATE_REGISTRATION_LIMIT`, `CAFE_FINDER_RATE_LOGIN_LIMIT`, `CAFE_FINDER_RATE_REFRESH_LIMIT`, `CAFE_FINDER_RATE_SESSION_LIMIT` | `5`, `10`, `30`, and `120` per window, respectively |
+| `CAFE_FINDER_RATE_CATALOGUE_LIMIT`, `CAFE_FINDER_RATE_WRITE_LIMIT`, `CAFE_FINDER_RATE_GOOGLE_LIMIT` | `60`, `30`, and `10` per window, respectively |
+| `CAFE_FINDER_RATE_GOOGLE_GLOBAL_LIMIT`, `CAFE_FINDER_RATE_GOOGLE_GLOBAL_WINDOW_SECONDS` | `300` attempts per `3600` seconds for the deployment |
+| `CAFE_FINDER_PLACES_API_KEY`, `CAFE_FINDER_PLACES_REDIS_URL` | Optional. The key enables live Google lookups and the Redis URL enables ID caching only. |
+| `CAFE_FINDER_PLACES_TIMEOUT_SECONDS`, `CAFE_FINDER_PLACES_MAX_ATTEMPTS`, `CAFE_FINDER_PLACES_ID_CACHE_TTL_SECONDS` | `3` seconds, `3` attempts, and `86400` seconds, respectively |
+| `CAFE_FINDER_DEMO_PASSWORD` | Required only when creating missing demo accounts. Use a unique 15–128 character password. |
 
 ## Database migrations
 
@@ -91,7 +130,7 @@ Revision `0003_create_cafes` adds the `cafes` table. A cafe has a UUID, nonblank
 
 `CafeCreate` and `CafeResponse` expose named `latitude` and `longitude` fields in degrees. Latitude ranges from −90 to 90 and longitude from −180 to 180. The repository writes PostGIS points in `POINT(longitude latitude)` order, so X is longitude and Y is latitude. It flushes into the caller's transaction. The `geography(POINT, 4326)` column and GiST index support meter-based radius filtering with `ST_DWithin` and distance measurement with `ST_Distance`, including across different latitudes. Cast to geometry only when extracting coordinate components. [PostGIS distance and index guidance](https://postgis.net/docs/ST_DWithin.html)
 
-The durable catalogue is for data collected independently or licensed for permanent storage. `google_place_id` is the link to Google Places and can be retained under the place ID exemption. Google-sourced names, addresses, ratings, pricing, categories, coordinates, and payloads stay out of this table. Evaluate any temporary cache against the terms that apply to the Google billing account and the specific fields before implementing it. Provider-only results can be fetched at request time without creating a catalogue row. [Google Places storage policy](https://developers.google.com/maps/documentation/places/web-service/policies)
+The durable catalogue is for data collected independently or licensed for permanent storage. `google_place_id` is the link to Google Places and can be retained under the place ID exemption. Google-sourced names, addresses, ratings, pricing, categories, coordinates, and payloads stay out of this table. The public API supports live details only for existing catalogue records with a place ID. Evaluate any temporary cache against the terms that apply to the Google billing account and the specific fields before implementing it. [Google Places storage policy](https://developers.google.com/maps/documentation/places/web-service/policies)
 
 Downgrading `0003_create_cafes` drops the cafe table and its data. The integration suite exercises the upgrade from `0002_create_users`, downgrade, and re-upgrade in a disposable database.
 
@@ -290,7 +329,7 @@ Migration `0006_create_reviews` adds a UUID primary key, a unique user-cafe pair
 
 ## Google Places and Redis
 
-The backend exposes a reusable Places API (New) client through the application lifespan. The ID-resolution operation requests only `id`. The live Place Details operation requests `id`, `displayName`, `formattedAddress`, `location`, and `attributions`. This opts into the Place Details Pro tier for `displayName` and leaves higher-tier features such as ratings, reviews, and opening hours out of the request. The backend preserves third-party attribution text and links for display alongside the required Google Maps attribution. Check the map-use requirements for your billing region before displaying results. [Places API field masks](https://developers.google.com/maps/documentation/places/web-service/place-details) · [Attribution policy](https://developers.google.com/maps/documentation/places/web-service/policies)
+The backend exposes a reusable Places API (New) client through the application lifespan. Internal ID resolution requests only `id`. Live Place Details requests `id`, `displayName`, `formattedAddress`, `location`, and `attributions`. The `displayName` field triggers Place Details Pro pricing. Ratings, reviews, and opening hours are outside this field mask. Preserve the Google Maps attribution and returned third-party attribution when displaying live content. Before showing live data on a map or alongside another provider, check the terms for the billing region and the specific use. [Places API field masks and SKUs](https://developers.google.com/maps/documentation/places/web-service/place-details) · [Attribution policy](https://developers.google.com/maps/documentation/places/web-service/policies) · [EEA terms](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms)
 
 **Storage.** Google place IDs may be retained indefinitely under the place ID exemption. The standard and EEA Places terms allow temporary latitude and longitude caching for up to 30 consecutive calendar days, with deletion afterward. Redis stores only ID-resolution responses, using a versioned namespace and a 24-hour TTL that is not renewed on reads. Live details, including coordinates and attribution, stay out of Redis and the independent `cafes` catalogue. A cache miss or Redis outage triggers a live ID lookup. A TTL alone does not make other Google content eligible for storage. [Place ID exemption](https://developers.google.com/maps/documentation/places/web-service/place-id) · [Standard terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [EEA terms](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms)
 
@@ -327,7 +366,7 @@ Fixed windows allow bursts around expiry, and clients behind shared addresses sh
 
 ## Verification
 
-GitHub Actions runs these commands on Python 3.12 for pushes to `main` and pull requests targeting `main`. CI provides an isolated PostGIS service. Each integration test creates a uniquely named database from `template0` and deletes only that database when it finishes. Redis is independent of registration.
+GitHub Actions runs tests, Ruff lint and formatting checks, and strict mypy on Python 3.12 for pushes to `main` and pull requests targeting `main`. CI installs from the lockfile and provides dedicated PostGIS and Redis services. Database fixtures create temporary databases and clean them up. The seed integration tests also create and clean up their own demo database and role inside the isolated test server. Registration uses Redis for request protection.
 
 ```sh
 uv sync --locked --dev
@@ -335,8 +374,34 @@ uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked mypy
+uv lock --check
 ```
 
-For local integration tests, use a separate disposable PostGIS container with `POSTGRES_USER` and `POSTGRES_DB` set to `cafe_finder_test`. Publish container port 5432 to a free loopback port other than 5432, and set `CAFE_FINDER_TEST_POSTGRES_PORT` to that port and `CAFE_FINDER_TEST_POSTGRES_PASSWORD` to that container's password before running pytest. Without these opt-in variables the integration tests are skipped. The tests do not use the development `.env` or its database.
+From the repository root, run `actionlint .github/workflows/api-ci.yml` to validate the workflow. For checks that need neither test service, run `uv run --locked pytest -m "not integration"` from `apps/api`. The OpenAPI contract tests run in that group and verify the documentation URLs, paths, security declarations, response models, and examples.
 
-For the Redis integration test, publish a disposable Redis container's port 6379 to a free loopback port other than 6379 and set `CAFE_FINDER_TEST_REDIS_PORT`. CI supplies both dedicated services. Google requests are mocked in both unit and integration tests.
+### Isolated integration tests
+
+Use disposable services on free loopback ports other than the regular PostgreSQL and Redis defaults. From `apps/api`, the following example uses a POSIX shell and Docker. The password is generated for this test container only.
+
+```sh
+export CAFE_FINDER_TEST_POSTGRES_PORT=5548
+export CAFE_FINDER_TEST_REDIS_PORT=6382
+export CAFE_FINDER_TEST_POSTGRES_PASSWORD="$(uv run --locked python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+POSTGRES_PASSWORD="$CAFE_FINDER_TEST_POSTGRES_PASSWORD" docker run --detach --rm \
+  --name cafe-finder-test-pg -p "127.0.0.1:$CAFE_FINDER_TEST_POSTGRES_PORT:5432" \
+  -e POSTGRES_USER=cafe_finder_test -e POSTGRES_DB=cafe_finder_test -e POSTGRES_PASSWORD \
+  postgis/postgis:17-3.5
+docker run --detach --rm --name cafe-finder-test-redis \
+  -p "127.0.0.1:$CAFE_FINDER_TEST_REDIS_PORT:6379" redis:7.4-alpine
+```
+
+Wait for both service checks to succeed, then run the suite and stop the two test containers.
+
+```sh
+docker exec cafe-finder-test-pg pg_isready -h 127.0.0.1 -U cafe_finder_test -d cafe_finder_test
+docker exec cafe-finder-test-redis redis-cli ping
+uv run --locked pytest
+docker stop cafe-finder-test-pg cafe-finder-test-redis
+```
+
+When the dedicated test variables are absent, the corresponding service-backed tests are skipped. The fixtures opt in to the isolated services and do not use the development database. All automated Google requests are mocked.

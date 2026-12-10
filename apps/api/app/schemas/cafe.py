@@ -55,16 +55,32 @@ class NearbyCafeQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lat: float = Field(
-        ge=-90, le=90, allow_inf_nan=False, description="Latitude in degrees"
+        ge=-90,
+        le=90,
+        allow_inf_nan=False,
+        description="WGS 84 latitude in degrees.",
+        examples=[30.0636],
     )
     lng: float = Field(
-        ge=-180, le=180, allow_inf_nan=False, description="Longitude in degrees"
+        ge=-180,
+        le=180,
+        allow_inf_nan=False,
+        description="WGS 84 longitude in degrees.",
+        examples=[31.2199],
     )
     radius: float = Field(
-        ge=1, le=50_000, allow_inf_nan=False, description="Inclusive radius in meters"
+        ge=1,
+        le=50_000,
+        allow_inf_nan=False,
+        description="Inclusive radius in meters.",
+        examples=[3000.0],
     )
-    limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=MAX_CAFE_OFFSET)
+    limit: int = Field(
+        default=20, ge=1, le=100, description="Maximum page size.", examples=[20]
+    )
+    offset: int = Field(
+        default=0, ge=0, le=MAX_CAFE_OFFSET, description="Rows to skip.", examples=[0]
+    )
 
 
 class NearbyCafe(CafeResponse):
@@ -90,16 +106,45 @@ class CafeSearchQuery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     q: str | None = Field(
-        default=None, min_length=2, max_length=100, description="Literal name prefix"
+        default=None,
+        min_length=2,
+        max_length=100,
+        description="Case-insensitive literal name prefix.",
+        examples=["example"],
     )
     tag: str | None = Field(
-        default=None, min_length=1, max_length=64, description="Exact tag"
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="Case-insensitive exact tag.",
+        examples=["wifi"],
     )
-    min_rating: float | None = Field(default=None, ge=0, le=5, allow_inf_nan=False)
-    price_level: int | None = Field(default=None, ge=0, le=4)
-    sort: Literal["name", "rating"] = "name"
-    limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=MAX_CAFE_OFFSET)
+    min_rating: float | None = Field(
+        default=None,
+        ge=0,
+        le=5,
+        allow_inf_nan=False,
+        description="Minimum catalogue rating.",
+        examples=[4.5],
+    )
+    price_level: int | None = Field(
+        default=None,
+        ge=0,
+        le=4,
+        description="Exact catalogue price level.",
+        examples=[2],
+    )
+    sort: Literal["name", "rating"] = Field(
+        default="name",
+        description="Name ascending or rating descending.",
+        examples=["name"],
+    )
+    limit: int = Field(
+        default=20, ge=1, le=100, description="Maximum page size.", examples=[20]
+    )
+    offset: int = Field(
+        default=0, ge=0, le=MAX_CAFE_OFFSET, description="Rows to skip.", examples=[0]
+    )
 
     @field_validator("q", "tag")
     @classmethod
@@ -121,5 +166,12 @@ class CafeDetailResponse(BaseModel):
     cafe: CafeResponse
     google_status: Literal[
         "not_requested", "not_linked", "not_configured", "unavailable", "available"
-    ]
-    google: GooglePlaceDetails | None = None
+    ] = Field(
+        description=(
+            "Whether a live lookup was requested, linked, configured, and successful. "
+            "Unavailable indicates a failed upstream lookup."
+        )
+    )
+    google: GooglePlaceDetails | None = Field(
+        default=None, description="Live Google data with any third-party attributions."
+    )
