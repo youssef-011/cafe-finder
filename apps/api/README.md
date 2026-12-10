@@ -72,6 +72,50 @@ The durable catalogue is for data collected independently or licensed for perman
 
 Downgrading `0003_create_cafes` drops the cafe table and its data. The integration suite exercises the upgrade from `0002_create_users`, downgrade, and re-upgrade in a disposable database.
 
+## Nearby cafes
+
+`GET /cafes/nearby` is a public, read-only search of the independent catalogue. Run the migrations before querying it.
+
+| Parameter | Accepted values |
+| --- | --- |
+| `lat` | Required latitude in degrees from −90 to 90 |
+| `lng` | Required longitude in degrees from −180 to 180 |
+| `radius` | Required inclusive radius from 1 to 50,000 meters |
+| `limit` | 1–100 cafes per page, default 20 |
+| `offset` | 0–10,000, default 0 |
+
+```http
+GET /cafes/nearby?lat=30.0444&lng=31.2357&radius=1500&limit=2
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "7bb7ef61-d47b-4e8e-b507-3de354847cbc",
+      "name": "Example Cafe",
+      "address": "Example address, Cairo",
+      "latitude": 30.0444,
+      "longitude": 31.2357,
+      "rating": null,
+      "price_level": null,
+      "tags": [],
+      "google_place_id": null,
+      "distance_m": 0.0
+    }
+  ],
+  "limit": 2,
+  "offset": 0,
+  "next_offset": null
+}
+```
+
+The repository binds coordinates, radius, and pagination through SQLAlchemy. It constructs the SRID 4326 search point with longitude first. `ST_DWithin` filters the geography column using the GiST index when the planner chooses it. Spheroidal `ST_Distance` then sorts matches in meters, with UUID as the tie-breaker. The index filter adds one micrometer to compensate for rounding differences between the PostGIS functions. The repository enforces the requested radius against the returned distance, so the boundary remains inclusive. A single query reads up to `limit + 1` rows to find the next offset. Coordinates in the response are named `latitude` and `longitude`. [PostGIS radius filtering](https://postgis.net/docs/ST_DWithin.html) · [PostGIS distance calculation](https://postgis.net/docs/ST_Distance.html)
+
+An empty result is `200` with `items: []`. `next_offset` is `null` at the end of results or when the next offset would exceed the limit. Offset pages can shift if the catalogue changes between requests. Large or dense search areas can still require calculating and sorting distances for many matches. The query runs in a worker thread and returns only local cafe fields. Linked Google place IDs are returned as identifiers, and the search makes no provider requests.
+
+Invalid parameters return `422`, and database failures return a sanitized `503`. The endpoint allows up to 60 valid searches per minute per client address per worker and returns `429` with `Retry-After` when limited. A worker tracks up to 4,096 addresses per window. Clients sharing an address share a limit, and counters reset on worker restart.
+
 ## Google Places and Redis
 
 The backend exposes a reusable Places API (New) client through the application lifespan. The ID-resolution operation requests only `id`. The live Place Details operation requests `id`, `displayName`, `formattedAddress`, `location`, and `attributions`. This opts into the Place Details Pro tier for `displayName` and leaves higher-tier features such as ratings, reviews, and opening hours out of the request. The backend preserves third-party attribution text and links for display alongside the required Google Maps attribution. Check the map-use requirements for your billing region before displaying results. [Places API field masks](https://developers.google.com/maps/documentation/places/web-service/place-details) · [Attribution policy](https://developers.google.com/maps/documentation/places/web-service/policies)

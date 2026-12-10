@@ -7,6 +7,8 @@ type Tag = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
 ]
 
+MAX_NEARBY_OFFSET = 10_000
+
 
 class CafeCreate(BaseModel):
     """Independently sourced catalogue data and an optional provider identifier."""
@@ -38,3 +40,30 @@ class CafeCreate(BaseModel):
 
 class CafeResponse(CafeCreate):
     id: UUID
+
+
+class NearbyCafeQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lat: float = Field(
+        ge=-90, le=90, allow_inf_nan=False, description="Latitude in degrees"
+    )
+    lng: float = Field(
+        ge=-180, le=180, allow_inf_nan=False, description="Longitude in degrees"
+    )
+    radius: float = Field(
+        ge=1, le=50_000, allow_inf_nan=False, description="Inclusive radius in meters"
+    )
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=MAX_NEARBY_OFFSET)
+
+
+class NearbyCafe(CafeResponse):
+    distance_m: float = Field(ge=0, allow_inf_nan=False)
+
+
+class NearbyCafePage(BaseModel):
+    items: list[NearbyCafe]
+    limit: int
+    offset: int
+    next_offset: int | None
