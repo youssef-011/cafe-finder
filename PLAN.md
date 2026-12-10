@@ -24,7 +24,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T16 OpenAPI cleanup + `docs/architecture.md` (diagram + decisions)
 
 ## Phase 2 — Design
-- [ ] T17 Run `$impeccable teach` → write `PRODUCT.md` and `DESIGN.md`
+- [x] T17 Run `$impeccable teach` → write `PRODUCT.md` and `DESIGN.md`
 - [ ] T18 Generate 3 reference directions (Stitch / taste image-to-code), pick one, record why in `docs/design-decisions.md`
 
 ## Phase 3 — Frontend
