@@ -7,7 +7,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T1  Init monorepo (`apps/api`, `apps/web`, `docs`), `.gitignore`, `.editorconfig`, root README skeleton
 - [x] T2  API skeleton: FastAPI app, config via env, `/health`, pytest setup, ruff + mypy
 - [x] T3  Docker Compose: Postgres+PostGIS (+ Redis), `.env.example`
-- [ ] T4  DB layer: SQLAlchemy 2, Alembic, base model, first migration
+- [x] T4  DB layer: SQLAlchemy 2, Alembic, base model, first migration
 - [ ] T5  GitHub Actions CI: lint + tests for api
 
 ## Phase 1 — Backend core

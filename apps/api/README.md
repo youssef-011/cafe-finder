@@ -18,6 +18,22 @@ Set these in the process environment or in an optional `apps/api/.env` file. Pro
 | `CAFE_FINDER_APP_NAME` | `Cafe Finder API` | Title in the OpenAPI docs |
 | `CAFE_FINDER_ENVIRONMENT` | `development` | Startup log environment label. Accepts `development`, `test`, or `production`. |
 
+## Database migrations
+
+Start the database using the [local services instructions](../../README.md#local-services). Alembic and SQLAlchemy use the same `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_PORT` settings from the repository root `.env`. The database host defaults to `127.0.0.1`. Set `POSTGRES_HOST` to use another host. Process environment variables take precedence for all database settings.
+
+Run these commands from `apps/api` after `uv sync --locked`.
+
+```sh
+uv run --locked alembic upgrade head
+uv run --locked alembic current
+uv run --locked alembic check
+```
+
+The API and migrations use the `public` schema. The initial revision, `0001_enable_postgis`, enables PostGIS if needed. On a fresh database, the PostgreSQL server needs the PostGIS extension files and the migration role needs permission to enable it. A downgrade to `base` removes the Alembic revision marker and preserves the shared extension.
+
+Repository code can create an engine with `create_db_engine()` and use `create_session_factory(engine)` to open a session for each unit of work. Use `Base` for new ORM models and import their modules in the Alembic environment so autogeneration sees their tables. Autogeneration reflects only modeled tables, keeping PostGIS objects outside its scope. Write table-drop migrations explicitly. The API liveness endpoint can still run without database settings or a database connection.
+
 ## Verification
 
 ```sh
