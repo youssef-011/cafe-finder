@@ -4,6 +4,7 @@ from sqlalchemy.engine import Connection
 
 from app.db import Base, create_db_engine
 from app.models import cafe as cafe
+from app.models import favorite as favorite
 from app.models import user as user
 
 target_metadata = Base.metadata

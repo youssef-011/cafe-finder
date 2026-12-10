@@ -167,6 +167,59 @@ Search binds parameters and treats `%`, `_`, and the escape character literally.
 
 Nearby and search can discover only cafes already in the independent catalogue. Live Google details can supplement a linked record when requested. They do not populate the catalogue or add search results.
 
+## Favorites
+
+Send a valid access token in `Authorization: Bearer <access-token>` for all three operations. The API takes the user ID from the validated token and scopes every favorite query to that user. Requests with missing, invalid, expired, or refresh tokens receive `401` with a Bearer challenge.
+
+| Request | Result |
+| --- | --- |
+| `PUT /favorites/{cafe_id}` | `204 No Content` when the cafe is saved, including repeat requests. A repeat preserves the original save timestamp. |
+| `DELETE /favorites/{cafe_id}` | `204 No Content` when the cafe exists, including when it was already unsaved. |
+| `GET /favorites?limit=20&offset=0` | `200 OK` with local cafe records and their save times. |
+
+Both mutations return `404` for a missing catalogue cafe and `422` for an invalid cafe UUID. List requests accept a limit of 1–100 and an offset of 0–10,000. Favorites are ordered by save time descending, then cafe UUID descending. Use `next_offset` to request the next page when present. Offset pages can shift as favorites are added or removed.
+
+```http
+PUT /favorites/123e4567-e89b-42d3-a456-426614174000
+Authorization: Bearer <access-token>
+
+GET /favorites?limit=1&offset=0
+Authorization: Bearer <access-token>
+
+DELETE /favorites/123e4567-e89b-42d3-a456-426614174000
+Authorization: Bearer <access-token>
+```
+
+Both mutations return an empty body. An example list response follows.
+
+```json
+{
+  "items": [
+    {
+      "cafe": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "name": "Example Cafe",
+        "address": "Example Street, Cairo",
+        "latitude": 30.05,
+        "longitude": 31.24,
+        "rating": null,
+        "price_level": null,
+        "tags": ["wifi"],
+        "google_place_id": null
+      },
+      "favorited_at": "2026-12-10T12:00:00Z"
+    }
+  ],
+  "limit": 1,
+  "offset": 0,
+  "next_offset": null
+}
+```
+
+Migration `0005_create_favorites` adds the composite primary key `(user_id, cafe_id)` and two foreign keys with `ON DELETE CASCADE`. Deleting a user or a cafe removes its favorite links. An index on `(user_id, created_at, cafe_id)` supports listing, and a separate cafe index supports cafe-side cascades. Downgrading this migration deletes the favorite links.
+
+The synchronous handlers run in FastAPI's worker pool. The favorites service owns one short-lived transaction per operation and rolls it back on failure. PostgreSQL resolves concurrent adds with `ON CONFLICT DO NOTHING`. Removal always targets the authenticated user's row. Listing joins favorites and cafes in one query and does not call Google Places. Successful responses send `Cache-Control: no-store`.
+
 ## Google Places and Redis
 
 The backend exposes a reusable Places API (New) client through the application lifespan. The ID-resolution operation requests only `id`. The live Place Details operation requests `id`, `displayName`, `formattedAddress`, `location`, and `attributions`. This opts into the Place Details Pro tier for `displayName` and leaves higher-tier features such as ratings, reviews, and opening hours out of the request. The backend preserves third-party attribution text and links for display alongside the required Google Maps attribution. Check the map-use requirements for your billing region before displaying results. [Places API field masks](https://developers.google.com/maps/documentation/places/web-service/place-details) · [Attribution policy](https://developers.google.com/maps/documentation/places/web-service/policies)

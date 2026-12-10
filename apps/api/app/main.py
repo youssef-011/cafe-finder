@@ -18,10 +18,22 @@ from app.routers.auth import (
     router as auth_router,
 )
 from app.routers.cafes import router as cafes_router
+from app.routers.favorites import (
+    favorite_cafe_not_found_handler,
+    favorites_unavailable_handler,
+)
+from app.routers.favorites import (
+    router as favorites_router,
+)
 from app.routers.health import router as health_router
 from app.routers.users import router as users_router
 from app.services.authentication import AuthenticationService, AuthenticationUnavailable
 from app.services.cafes import CafeService
+from app.services.favorites import (
+    FavoriteCafeNotFound,
+    FavoriteService,
+    FavoritesUnavailable,
+)
 from app.services.passwords import PasswordWork
 from app.services.registration import RegistrationService
 from app.services.tokens import InvalidAuthentication, JwtTokens
@@ -43,6 +55,7 @@ def create_app(
         database = Database(database_settings)
         passwords = PasswordWork()
         app.state.registration = RegistrationService(database, passwords)
+        app.state.favorites = FavoriteService(database)
         app.state.authentication = None
         if signing.secret is not None:
             tokens = JwtTokens(
@@ -70,6 +83,9 @@ def create_app(
     app.include_router(users_router)
     app.include_router(auth_router)
     app.include_router(cafes_router)
+    app.include_router(favorites_router)
+    app.add_exception_handler(FavoriteCafeNotFound, favorite_cafe_not_found_handler)
+    app.add_exception_handler(FavoritesUnavailable, favorites_unavailable_handler)
     app.add_exception_handler(InvalidAuthentication, invalid_authentication_handler)
     app.add_exception_handler(
         AuthenticationUnavailable, unavailable_authentication_handler

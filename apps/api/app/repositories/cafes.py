@@ -16,7 +16,7 @@ from app.schemas.cafe import (
 
 INDEX_RADIUS_MARGIN_M = 0.000001
 _point = cast(Cafe.location, Geometry("POINT", srid=4326, spatial_index=False))
-_cafe_columns = (
+CAFE_RESPONSE_COLUMNS = (
     Cafe.id,
     Cafe.name,
     Cafe.address,
@@ -50,14 +50,16 @@ class CafeRepository:
 
     def get(self, cafe_id: UUID) -> CafeResponse | None:
         row = (
-            self.session.execute(select(*_cafe_columns).where(Cafe.id == cafe_id))
+            self.session.execute(
+                select(*CAFE_RESPONSE_COLUMNS).where(Cafe.id == cafe_id)
+            )
             .mappings()
             .one_or_none()
         )
         return CafeResponse.model_validate(row) if row is not None else None
 
     def search(self, query: CafeSearchQuery) -> list[CafeResponse]:
-        statement = select(*_cafe_columns)
+        statement = select(*CAFE_RESPONSE_COLUMNS)
         if query.q is not None:
             prefix = query.q.replace("/", "//").replace("%", "/%").replace("_", "/_")
             statement = statement.where(
@@ -93,7 +95,7 @@ class CafeRepository:
             "distance_m"
         )
         statement = (
-            select(*_cafe_columns, distance)
+            select(*CAFE_RESPONSE_COLUMNS, distance)
             .where(
                 func.ST_DWithin(
                     Cafe.location, origin, query.radius + INDEX_RADIUS_MARGIN_M, True
