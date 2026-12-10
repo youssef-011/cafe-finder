@@ -36,7 +36,10 @@ Repository code can create an engine with `create_db_engine()` and use `create_s
 
 ## Verification
 
+GitHub Actions runs these commands on Python 3.12 for pushes to `main` and pull requests targeting `main`. The current tests run without starting PostgreSQL or Redis.
+
 ```sh
+uv sync --locked --dev
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .

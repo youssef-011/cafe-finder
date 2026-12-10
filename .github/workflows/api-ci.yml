@@ -1,0 +1,48 @@
+name: API CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: API quality checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and select Python 3.12
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.7"
+          python-version: "3.12"
+          require-checksums: true
+          enable-cache: false
+
+      - name: Install locked dependencies
+        run: uv sync --locked --dev
+
+      - name: Run tests
+        run: uv run --locked pytest
+
+      - name: Lint with Ruff
+        run: uv run --locked ruff check .
+
+      - name: Check formatting with Ruff
+        run: uv run --locked ruff format --check .
+
+      - name: Type-check with mypy
+        run: uv run --locked mypy
