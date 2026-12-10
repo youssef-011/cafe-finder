@@ -21,7 +21,21 @@ Run the database migrations before calling `POST /users/register`. The endpoint 
 {"id":"d82d684e-4761-4edc-a9da-2f7b6dd82b34","email":"visitor@example.com","created_at":"2026-12-10T10:00:00Z"}
 ```
 
-Each worker owns a lazily initialized SQLAlchemy engine and a shared session factory. The registration service owns the transaction and commits before a 201 is returned. Password hashing happens before a session is opened. The worker permits four concurrent Argon2id hashes and returns 503 if all slots are occupied.
+Each worker owns a lazily initialized SQLAlchemy engine and a shared session factory. The registration service owns the transaction and commits before a 201 is returned. Password hashing happens before a session is opened. Registration and login share four Argon2id work slots per worker and return 503 if all slots are occupied.
+
+## Authentication
+
+To enable authentication, set `CAFE_FINDER_JWT_SECRET` in the repository root `.env` or the process environment. Generate a unique 32-byte random key encoded as 64 hex characters, for example with Python's `secrets.token_hex(32)`. Process variables take precedence. An unset key leaves authentication unavailable while the API can still serve registration and liveness.
+
+| Endpoint | Request | Successful response |
+| --- | --- | --- |
+| `POST /auth/login` | JSON `email` and `password` | `access_token`, `refresh_token`, `token_type` |
+| `POST /auth/refresh` | JSON `refresh_token` | A new `access_token` and `token_type` |
+| `GET /me` | `Authorization: Bearer <access_token>` | `id`, `email`, `created_at` |
+
+Token responses use `Cache-Control: no-store`. Credentials and tokens belong in the request body or authorization header. Invalid credentials return the same 401 response for an unknown email and an incorrect password. `/me` and refresh also return 401 for an invalid token or a user that no longer exists.
+
+Access tokens default to 900 seconds and refresh tokens to 604800 seconds. Override them with `CAFE_FINDER_JWT_ACCESS_TTL_SECONDS` (60–3600) and `CAFE_FINDER_JWT_REFRESH_TTL_SECONDS` (3601–2592000). Access and refresh tokens have distinct audiences and token types. A refresh token remains reusable until expiry. Protect both tokens in transit and storage, and use a distinct key per deployment.
 
 ## Environment settings
 

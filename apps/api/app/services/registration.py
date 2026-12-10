@@ -1,7 +1,5 @@
 import logging
-from threading import BoundedSemaphore
 
-from argon2 import PasswordHasher, Type
 from argon2.exceptions import HashingError
 from psycopg.errors import UniqueViolation
 from pydantic import ValidationError
@@ -11,6 +9,7 @@ from app.db import Database
 from app.models.user import EMAIL_UNIQUE_CONSTRAINT
 from app.repositories.users import UserRepository
 from app.schemas.user import UserRegistration, UserResponse
+from app.services.passwords import PasswordWork, PasswordWorkBusy
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -24,23 +23,20 @@ class RegistrationUnavailable(Exception):
 
 
 class RegistrationService:
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, passwords: PasswordWork) -> None:
         self.database = database
-        self.hasher = PasswordHasher(
-            time_cost=2, memory_cost=19_456, parallelism=1, type=Type.ID
-        )
-        self.hash_slots = BoundedSemaphore(4)
+        self.passwords = passwords
 
     def register(self, registration: UserRegistration) -> UserResponse:
-        if not self.hash_slots.acquire(blocking=False):
-            raise RegistrationUnavailable
         try:
-            password_hash = self.hasher.hash(registration.password.get_secret_value())
+            password_hash = self.passwords.hash(
+                registration.password.get_secret_value()
+            )
+        except PasswordWorkBusy:
+            raise RegistrationUnavailable from None
         except HashingError:
             logger.error('{"event":"registration.hashing_failed"}')
             raise RegistrationUnavailable from None
-        finally:
-            self.hash_slots.release()
 
         try:
             with self.database.sessions().begin() as session:

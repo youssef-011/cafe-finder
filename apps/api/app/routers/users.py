@@ -1,11 +1,8 @@
-from collections.abc import Callable, Coroutine
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from app.routers.validation import RedactedValidationRoute
 from app.schemas.user import ErrorResponse, UserRegistration, UserResponse
 from app.services.registration import (
     DuplicateEmail,
@@ -14,22 +11,8 @@ from app.services.registration import (
 )
 
 
-class RegistrationRoute(APIRoute):
-    def get_route_handler(
-        self,
-    ) -> Callable[[Request], Coroutine[object, object, Response]]:
-        handler = super().get_route_handler()
-
-        async def handle(request: Request) -> Response:
-            try:
-                return await handler(request)
-            except RequestValidationError:
-                error = ErrorResponse(
-                    detail="Enter a valid email and a 15–128 character password."
-                )
-                return JSONResponse(status_code=422, content=error.model_dump())
-
-        return handle
+class RegistrationRoute(RedactedValidationRoute):
+    validation_message = "Enter a valid email and a 15–128 character password."
 
 
 router = APIRouter(prefix="/users", tags=["users"], route_class=RegistrationRoute)

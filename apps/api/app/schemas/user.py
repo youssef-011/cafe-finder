@@ -4,11 +4,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
 
-class UserRegistration(BaseModel):
+class UserCredentials(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     email: EmailStr
-    password: SecretStr = Field(min_length=15, max_length=128)
+    password: SecretStr = Field(min_length=1, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -26,6 +26,10 @@ class UserRegistration(BaseModel):
         except UnicodeEncodeError:
             raise ValueError("Password must be valid Unicode") from None
         return password
+
+
+class UserRegistration(UserCredentials):
+    password: SecretStr = Field(min_length=15, max_length=128)
 
 
 class UserResponse(BaseModel):

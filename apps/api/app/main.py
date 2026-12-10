@@ -2,26 +2,53 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from secrets import token_urlsafe
 
 from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
-from app.config import Settings
+from app.config import JwtSettings, Settings
 from app.db import Database, DatabaseSettings
+from app.routers.auth import (
+    invalid_authentication_handler,
+    unavailable_authentication_handler,
+)
+from app.routers.auth import (
+    router as auth_router,
+)
 from app.routers.health import router as health_router
 from app.routers.users import router as users_router
+from app.services.authentication import AuthenticationService, AuthenticationUnavailable
+from app.services.passwords import PasswordWork
 from app.services.registration import RegistrationService
+from app.services.tokens import InvalidAuthentication, JwtTokens
 
 logger = logging.getLogger("uvicorn.error")
 
 
-def create_app(database_settings: DatabaseSettings | None = None) -> FastAPI:
+def create_app(
+    database_settings: DatabaseSettings | None = None,
+    jwt_settings: JwtSettings | None = None,
+) -> FastAPI:
     settings = Settings()
+    signing = jwt_settings if jwt_settings is not None else JwtSettings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(database_settings)
-        app.state.registration = RegistrationService(database)
+        passwords = PasswordWork()
+        app.state.registration = RegistrationService(database, passwords)
+        app.state.authentication = None
+        if signing.secret is not None:
+            tokens = JwtTokens(
+                bytes.fromhex(signing.secret.get_secret_value()),
+                signing.access_ttl_seconds,
+                signing.refresh_ttl_seconds,
+            )
+            dummy_hash = await run_in_threadpool(passwords.hash, token_urlsafe(32))
+            app.state.authentication = AuthenticationService(
+                database, passwords, tokens, dummy_hash
+            )
         logger.info(
             json.dumps({"event": "api.started", "environment": settings.environment})
         )
@@ -33,4 +60,9 @@ def create_app(database_settings: DatabaseSettings | None = None) -> FastAPI:
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(users_router)
+    app.include_router(auth_router)
+    app.add_exception_handler(InvalidAuthentication, invalid_authentication_handler)
+    app.add_exception_handler(
+        AuthenticationUnavailable, unavailable_authentication_handler
+    )
     return app

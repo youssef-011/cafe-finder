@@ -12,6 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import Engine, event, func, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.config import JwtSettings
 from app.db import DatabaseSettings, create_db_engine, create_session_factory
 from app.main import create_app
 from app.models.user import User
@@ -25,7 +26,7 @@ PASSWORD = "only-a-test-password-2026"
 
 @pytest.fixture
 async def client(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncClient]:
-    app = create_app(migrated_database)
+    app = create_app(migrated_database, JwtSettings(_env_file=None))
     async with (
         app.router.lifespan_context(app),
         AsyncClient(
@@ -153,7 +154,7 @@ async def test_concurrent_registrations_use_one_pool_and_create_one_user(
 
     monkeypatch.setattr(UserRepository, "add", synchronized_add)
     monkeypatch.setattr("app.db.create_db_engine", track_engine)
-    app = create_app(migrated_database)
+    app = create_app(migrated_database, JwtSettings(_env_file=None))
     async with (
         app.router.lifespan_context(app),
         AsyncClient(

@@ -7,6 +7,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
+from app.config import JwtSettings
 from app.main import create_app
 
 
@@ -19,7 +20,7 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 @pytest.fixture
 async def client() -> AsyncIterator[AsyncClient]:
-    transport = ASGITransport(app=create_app())
+    transport = ASGITransport(app=create_app(jwt_settings=JwtSettings(_env_file=None)))
     async with AsyncClient(
         transport=transport, base_url="http://testserver"
     ) as test_client:
@@ -53,7 +54,7 @@ async def test_settings_load_dotenv_and_process_environment(
     monkeypatch.setenv("CAFE_FINDER_ENVIRONMENT", "test")
     caplog.set_level(logging.INFO, logger="uvicorn.error")
 
-    app = create_app()
+    app = create_app(jwt_settings=JwtSettings(_env_file=None))
     async with app.router.lifespan_context(app):
         assert app.openapi()["info"]["title"] == "Local Cafe API"
 

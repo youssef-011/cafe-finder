@@ -12,7 +12,7 @@ One task = one prompt = one commit. Do them in order.
 
 ## Phase 1 — Backend core
 - [x] T6  Users model + register endpoint (argon2) + tests
-- [ ] T7  Login + JWT access/refresh + `/me` + tests
+- [x] T7  Login + JWT access/refresh + `/me` + tests
 - [ ] T8  Cafe model (PostGIS point, name, address, rating, price level, tags, google_place_id)
 - [ ] T9  Google Places client (server-side only) + response caching with TTL
 - [ ] T10 `GET /cafes/nearby?lat&lng&radius` using PostGIS distance query + pagination
