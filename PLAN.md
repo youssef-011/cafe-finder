@@ -11,7 +11,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T5  GitHub Actions CI: lint + tests for api
 
 ## Phase 1 — Backend core
-- [ ] T6  Users model + register endpoint (argon2) + tests
+- [x] T6  Users model + register endpoint (argon2) + tests
 - [ ] T7  Login + JWT access/refresh + `/me` + tests
 - [ ] T8  Cafe model (PostGIS point, name, address, rating, price level, tags, google_place_id)
 - [ ] T9  Google Places client (server-side only) + response caching with TTL

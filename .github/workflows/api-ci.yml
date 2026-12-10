@@ -14,6 +14,20 @@ jobs:
     name: API quality checks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: cafe_finder_test
+          POSTGRES_DB: cafe_finder_test
+          POSTGRES_PASSWORD: integration-only-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U cafe_finder_test -d cafe_finder_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     defaults:
       run:
         working-directory: apps/api
@@ -36,6 +50,9 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Run tests
+        env:
+          CAFE_FINDER_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          CAFE_FINDER_TEST_POSTGRES_PASSWORD: integration-only-password
         run: uv run --locked pytest
 
       - name: Lint with Ruff

@@ -15,8 +15,6 @@ def test_database_settings_read_dotenv_and_allow_environment_override(
         "POSTGRES_USER=local_dev\nPOSTGRES_PASSWORD='test@local:%/secret'\nREDIS_PORT=6379\n",
         encoding="utf-8",
     )
-    for field in ("HOST", "PORT", "DB", "USER", "PASSWORD"):
-        monkeypatch.delenv(f"POSTGRES_{field}", raising=False)
     monkeypatch.setenv("POSTGRES_PORT", "5434")
 
     settings = DatabaseSettings(_env_file=dotenv)

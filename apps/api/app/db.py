@@ -1,4 +1,5 @@
 from pathlib import Path
+from threading import Lock
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -51,9 +52,31 @@ def create_db_engine(settings: DatabaseSettings | None = None) -> Engine:
     return create_engine(
         database.url,
         connect_args={"options": "-csearch_path=public"},
+        hide_parameters=True,
         pool_pre_ping=True,
     )
 
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(engine)
+
+
+class Database:
+    """Own a lazy engine and its session factory for one application lifespan."""
+
+    def __init__(self, settings: DatabaseSettings | None) -> None:
+        self._settings = settings
+        self._lock = Lock()
+        self._engine: Engine | None = None
+        self._sessions: sessionmaker[Session] | None = None
+
+    def sessions(self) -> sessionmaker[Session]:
+        with self._lock:
+            if self._sessions is None:
+                self._engine = create_db_engine(self._settings)
+                self._sessions = create_session_factory(self._engine)
+            return self._sessions
+
+    def dispose(self) -> None:
+        if self._engine is not None:
+            self._engine.dispose()
