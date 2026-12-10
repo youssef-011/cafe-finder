@@ -1,0 +1,36 @@
+{
+  "provenance": {
+    "attribution": "© OpenStreetMap contributors",
+    "source": "https://www.openstreetmap.org/copyright",
+    "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "overpass": "https://ovp.dresel.systems/api-af/interpreter",
+    "snapshot": "2026-12-09T21:20:55Z",
+    "query": "[out:json][timeout:20];(node[\"amenity\"=\"cafe\"][\"name\"](30.052,31.210,30.073,31.230);node[\"amenity\"=\"cafe\"][\"name\"](30.038,31.232,30.058,31.255);node[\"amenity\"=\"cafe\"][\"name\"](29.948,31.245,29.980,31.280);node[\"amenity\"=\"cafe\"][\"name\"](30.080,31.315,30.110,31.344);node[\"amenity\"=\"cafe\"][\"name\"](30.047,31.328,30.068,31.370););out body;"
+  },
+  "cafes": [
+    {"node_id":366456632,"name":"Cilantro","district":"Zamalek","latitude":30.0647127,"longitude":31.2157953,"tags":[]},
+    {"node_id":1454011105,"name":"NOLA Cupcakes","district":"Zamalek","street":"4 Brazil Street","latitude":30.0613546,"longitude":31.2227769,"tags":[]},
+    {"node_id":11494546511,"name":"Social Specialty Coffee","district":"Zamalek","latitude":30.06113,"longitude":31.2229376,"tags":[]},
+    {"node_id":12301787202,"name":"Holm Café","district":"Zamalek","street":"شارع الشيخ المرصفي","latitude":30.0565291,"longitude":31.2226921,"tags":["coffee","wifi","dessert"]},
+    {"node_id":14190041514,"name":"FOAM | Brunch & Brews","district":"Zamalek","street":"شارع الشيخ المرصفي","latitude":30.0573494,"longitude":31.2230928,"tags":["outdoor-seating"]},
+    {"node_id":331150968,"name":"Al Horreya Cafe","district":"Downtown","street":"شارع عبد السلام عارف - البستان سابقا","latitude":30.0452259,"longitude":31.2404598,"tags":[]},
+    {"node_id":1262216203,"name":"Café Riche","district":"Downtown","latitude":30.0469677,"longitude":31.2382388,"tags":[]},
+    {"node_id":1772677318,"name":"Cilantro","district":"Downtown","street":"Mohamed Mahmoud","latitude":30.0436079,"longitude":31.2372471,"tags":["coffee","wifi"]},
+    {"node_id":13440354901,"name":"Art Space","district":"Downtown","street":"7 شارع الشواربي","latitude":30.0497166,"longitude":31.2414572,"tags":["wifi"]},
+    {"node_id":13710602201,"name":"EUGÉNIE CAFE","district":"Downtown","street":"19 شارع مريت باشا","latitude":30.0484685,"longitude":31.2347724,"tags":["coffee","dessert"]},
+    {"node_id":2191394785,"name":"Espresso lab","district":"Maadi","street":"23 شارع 213","latitude":29.9603487,"longitude":31.2768049,"tags":["wifi"]},
+    {"node_id":2196984160,"name":"Cilantro","district":"Maadi","street":"90 شارع 9","latitude":29.958998,"longitude":31.2590322,"tags":["coffee","outdoor-seating"]},
+    {"node_id":6588451957,"name":"Lyfe","district":"Maadi","street":"11 شارع 214","latitude":29.9605414,"longitude":31.2732543,"tags":["wifi"]},
+    {"node_id":12246167895,"name":"Zen Specialty Coffee","district":"Maadi","street":"b61 شارع 233","latitude":29.9630848,"longitude":31.2782209,"tags":["coffee","wifi","outdoor-seating"]},
+    {"node_id":14183407901,"name":"El Qahwa Khan","district":"Maadi","street":"شارع عرابي","latitude":29.9610685,"longitude":31.2651897,"tags":["coffee","wifi","outdoor-seating","breakfast"]},
+    {"node_id":411893685,"name":"Coffee Shop Company","district":"Heliopolis","street":"25 شارع الاهرام","latitude":30.0921141,"longitude":31.3231629,"tags":["coffee","takeaway"]},
+    {"node_id":972350132,"name":"Beano's","district":"Heliopolis","latitude":30.0902662,"longitude":31.3236007,"tags":[]},
+    {"node_id":6581826591,"name":"Il Pennello Ceramic Café","district":"Heliopolis","street":"2 شارع عمر بن الخطاب","latitude":30.1002143,"longitude":31.333329,"tags":[]},
+    {"node_id":13613696501,"name":"Quadro Cafe","district":"Heliopolis","street":"77 شارع عبد العزيز فهمى","latitude":30.1058405,"longitude":31.3425656,"tags":[]},
+    {"node_id":14138931246,"name":"Bouchée","district":"Heliopolis","latitude":30.0910642,"longitude":31.3240064,"tags":["coffee","takeaway","dessert"]},
+    {"node_id":4270343991,"name":"Bon shaheen mdint masr","district":"Nasr City","latitude":30.0609805,"longitude":31.3377354,"tags":[]},
+    {"node_id":4335010851,"name":"Sahlala","district":"Nasr City","latitude":30.0493945,"longitude":31.3290258,"tags":[]},
+    {"node_id":6076351585,"name":"Layaly Zaman Cafe","district":"Nasr City","latitude":30.0641192,"longitude":31.3505767,"tags":[]},
+    {"node_id":9552336617,"name":"قهوة الكوخ","district":"Nasr City","latitude":30.062628,"longitude":31.3362634,"tags":[]}
+  ]
+}

@@ -20,7 +20,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T12 Favorites (add/remove/list) per user
 - [x] T13 Reviews (create/list/aggregate rating) with ownership rules
 - [x] T14 Rate limiting + consistent error format + request logging
-- [ ] T15 Seed script with real cafes for one city (Alexandria or Cairo)
+- [x] T15 Seed script with real cafes for one city (Alexandria or Cairo)
 - [ ] T16 OpenAPI cleanup + `docs/architecture.md` (diagram + decisions)
 
 ## Phase 2 — Design

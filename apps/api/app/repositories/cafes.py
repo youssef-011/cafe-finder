@@ -33,9 +33,10 @@ class CafeRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def add(self, data: CafeCreate) -> Cafe:
+    def add(self, data: CafeCreate, *, cafe_id: UUID | None = None) -> Cafe:
         location = WKTElement(f"POINT({data.longitude} {data.latitude})", srid=4326)
         cafe = Cafe(
+            id=cafe_id,
             name=data.name,
             address=data.address,
             location=location,

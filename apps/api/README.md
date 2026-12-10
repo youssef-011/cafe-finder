@@ -62,6 +62,29 @@ The API and migrations use the `public` schema. The initial revision, `0001_enab
 
 Revision `0002_create_users` adds the users table. Downgrading that revision drops the users table and its data. Use `Base` for new ORM models and import their modules in the Alembic environment so autogeneration sees their tables. Autogeneration reflects only modeled tables, keeping PostGIS objects outside its scope. Write table-drop migrations explicitly. The API liveness endpoint can still run without database settings or a database connection.
 
+## Cairo demonstration seed
+
+The seed adds **34 cafes**, two demo accounts, six favorite links, and six fictional reviews. It covers Zamalek, Downtown, Maadi, Heliopolis, and Nasr City in Cairo.
+
+- **24 mapped cafes** come from the [OpenStreetMap snapshot](app/seed_data/cairo_osm.json) dated December 9, 2026 UTC. The file records the Overpass query and original node IDs. Names, locations, available street fields, and selected mapped amenities come from OpenStreetMap. A district and city label is used where street data is absent. The source is a community snapshot and business status, addresses, and amenities can change. Ratings and prices are left unset for these records. The subset is licensed under ODbL 1.0. Preserve visible **© OpenStreetMap contributors** attribution with a link to the copyright page when publicly displaying this data, and keep the licensed snapshot available. [OpenStreetMap copyright](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- **10 fictional cafes** in the [demo fixture](app/seed_data/cairo_demo.json) use a `Demo ·` name prefix and a `synthetic-demo` tag. Their addresses, ratings, prices, and amenities are original demonstration fixtures. The six seeded comments are labeled `Fictional demo review` and belong only to fictional cafes. The two accounts use reserved example.com addresses. All seeded Google place IDs are null. The seed connects only to the local PostgreSQL server and makes no provider requests.
+
+### Initialize a separate demo environment
+
+From the repository root, copy `.env.example` to the ignored `.env.demo` file. Set `POSTGRES_DB=cafe_finder_demo`, `POSTGRES_USER=cafe_finder_demo`, `POSTGRES_HOST=127.0.0.1`, and `CAFE_FINDER_ENVIRONMENT=development`. Choose free loopback ports such as `POSTGRES_PORT=5547` and `REDIS_PORT=6381`. Set `CAFE_FINDER_RATE_REDIS_URL=redis://127.0.0.1:6381/1` to match the Redis port and use a dedicated rate namespace such as `demo`. Supply a local PostgreSQL password, fresh JWT and rate-limit secrets, and a unique 15–128 character `CAFE_FINDER_DEMO_PASSWORD` that you do not reuse elsewhere. Process variables can override this file. Clear conflicting settings before running the commands.
+
+```sh
+docker compose --env-file .env.demo -p cafe-finder-demo up -d --wait
+cd apps/api
+uv run --locked --env-file ../../.env.demo alembic upgrade head
+uv run --locked --env-file ../../.env.demo python -m app.seed --confirm cafe_finder_demo
+uv run --locked --env-file ../../.env.demo uvicorn app.main:create_app --factory --port 8001 --no-proxy-headers --no-access-log
+```
+
+The Compose project creates its own database volume. Use a new, separate Compose project name and free ports to initialize another clean copy, keeping the required demo database and role names. The command refuses production, non-loopback targets, and other database or login role names. It checks the connected database and role before writing. A single transaction and a PostgreSQL advisory lock protect against partial writes and concurrent seed runs. Stable IDs make reruns insert only missing fixtures. Existing rows, account passwords, and edits are preserved. A conflicting demo account aborts the run. A rerun restores missing fixture links but never wipes data.
+
+Try nearby discovery around latitude `30.0636`, longitude `31.2199` with a 3,000 m radius. Search with `q=demo&tag=wifi&min_rating=4.5&price_level=2` to get two results. `tag=openstreetmap` finds the mapped cafes and `tag=no-such-demo-tag` shows the empty state. Use a small `limit` to exercise pagination. Open **Demo · Lantern Reading Room** to see two fictional reviews and an app average of 4.5, separate from its fictional catalogue rating. Sign in as `nour.demo@example.com` or `sami.demo@example.com` with the password set at seeding to browse their favorites.
+
 ## Cafe catalogue
 
 Revision `0003_create_cafes` adds the `cafes` table. A cafe has a UUID, nonblank name and address, a required location, and a tag array that defaults to empty. Ratings (`0–5`), price levels (`0–4`), and the Google place ID are optional. Place IDs are stored as case-sensitive text, and each non-null ID can link to one cafe. Use the raw Google `id` value when linking a cafe.

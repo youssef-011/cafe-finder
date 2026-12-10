@@ -47,11 +47,16 @@ class Base(DeclarativeBase):
     )
 
 
-def create_db_engine(settings: DatabaseSettings | None = None) -> Engine:
+def create_db_engine(
+    settings: DatabaseSettings | None = None, *, hostaddr: str | None = None
+) -> Engine:
     database = settings if settings is not None else DatabaseSettings()
+    connect_args = {"options": "-csearch_path=public"}
+    if hostaddr is not None:
+        connect_args["hostaddr"] = hostaddr
     return create_engine(
         database.url,
-        connect_args={"options": "-csearch_path=public"},
+        connect_args=connect_args,
         hide_parameters=True,
         pool_pre_ping=True,
     )
