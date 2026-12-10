@@ -25,7 +25,7 @@ One task = one prompt = one commit. Do them in order.
 
 ## Phase 2 — Design
 - [x] T17 Run `$impeccable teach` → write `PRODUCT.md` and `DESIGN.md`
-- [ ] T18 Generate 3 reference directions (Stitch / taste image-to-code), pick one, record why in `docs/design-decisions.md`
+- [x] T18 Generate 3 reference directions (Stitch / taste image-to-code), pick one, record why in `docs/design-decisions.md`
 
 ## Phase 3 — Frontend
 - [ ] T19 Next.js setup, design tokens from `DESIGN.md`, fonts, layout shell
