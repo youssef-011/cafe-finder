@@ -1,13 +1,22 @@
-from typing import Annotated
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+from app.schemas.places import GooglePlaceDetails
 
 type Tag = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
 ]
 
-MAX_NEARBY_OFFSET = 10_000
+MAX_CAFE_OFFSET = 10_000
 
 
 class CafeCreate(BaseModel):
@@ -55,15 +64,62 @@ class NearbyCafeQuery(BaseModel):
         ge=1, le=50_000, allow_inf_nan=False, description="Inclusive radius in meters"
     )
     limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=MAX_NEARBY_OFFSET)
+    offset: int = Field(default=0, ge=0, le=MAX_CAFE_OFFSET)
 
 
 class NearbyCafe(CafeResponse):
     distance_m: float = Field(ge=0, allow_inf_nan=False)
 
 
-class NearbyCafePage(BaseModel):
-    items: list[NearbyCafe]
+class CafePage[Item: CafeResponse](BaseModel):
+    items: list[Item]
     limit: int
     offset: int
     next_offset: int | None
+
+
+class NearbyCafePage(CafePage[NearbyCafe]):
+    """A page ordered by distance from the search origin."""
+
+
+class CafeSearchPage(CafePage[CafeResponse]):
+    """A page of independently sourced catalogue matches."""
+
+
+class CafeSearchQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    q: str | None = Field(
+        default=None, min_length=2, max_length=100, description="Literal name prefix"
+    )
+    tag: str | None = Field(
+        default=None, min_length=1, max_length=64, description="Exact tag"
+    )
+    min_rating: float | None = Field(default=None, ge=0, le=5, allow_inf_nan=False)
+    price_level: int | None = Field(default=None, ge=0, le=4)
+    sort: Literal["name", "rating"] = "name"
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=MAX_CAFE_OFFSET)
+
+    @field_validator("q", "tag")
+    @classmethod
+    def validate_search_text(cls, value: str | None) -> str | None:
+        if value is not None and any(
+            ord(char) < 32 or ord(char) == 127 for char in value
+        ):
+            raise ValueError("Search text must not contain control characters")
+        return value
+
+    @model_validator(mode="after")
+    def require_search_term(self) -> Self:
+        if self.q is None and self.tag is None:
+            raise ValueError("Provide a name prefix or tag")
+        return self
+
+
+class CafeDetailResponse(BaseModel):
+    cafe: CafeResponse
+    google_status: Literal[
+        "not_requested", "not_linked", "not_configured", "unavailable", "available"
+    ]
+    google: GooglePlaceDetails | None = None

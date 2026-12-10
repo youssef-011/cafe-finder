@@ -114,7 +114,58 @@ The repository binds coordinates, radius, and pagination through SQLAlchemy. It 
 
 An empty result is `200` with `items: []`. `next_offset` is `null` at the end of results or when the next offset would exceed the limit. Offset pages can shift if the catalogue changes between requests. Large or dense search areas can still require calculating and sorting distances for many matches. The query runs in a worker thread and returns only local cafe fields. Linked Google place IDs are returned as identifiers, and the search makes no provider requests.
 
-Invalid parameters return `422`, and database failures return a sanitized `503`. The endpoint allows up to 60 valid searches per minute per client address per worker and returns `429` with `Retry-After` when limited. A worker tracks up to 4,096 addresses per window. Clients sharing an address share a limit, and counters reset on worker restart.
+Invalid parameters return `422`, and database failures return a sanitized `503`. The cafe read endpoints share an allowance of 60 valid requests per minute per client address per worker and return `429` with `Retry-After` when limited. A worker tracks up to 4,096 addresses per window. Clients sharing an address share a limit, and counters reset on worker restart.
+
+## Cafe details and search
+
+`GET /cafes/{id}` looks up a local cafe by UUID. An invalid UUID returns `422` and an unknown UUID returns `404`. Details include the catalogue record in `cafe`. Set `include_google=true` to request live Google details for a linked ID. Omitted opt-in, missing links, missing configuration, and upstream errors produce `google: null` with `google_status` set to `not_requested`, `not_linked`, `not_configured`, or `unavailable`. The local record remains available in all four cases.
+
+```http
+GET /cafes/7bb7ef61-d47b-4e8e-b507-3de354847cbc
+```
+
+```json
+{
+  "cafe": {
+    "id": "7bb7ef61-d47b-4e8e-b507-3de354847cbc",
+    "name": "Example Cafe",
+    "address": "Example address, Cairo",
+    "latitude": 30.0444,
+    "longitude": 31.2357,
+    "rating": 4.5,
+    "price_level": 2,
+    "tags": ["wifi"],
+    "google_place_id": null
+  },
+  "google_status": "not_requested",
+  "google": null
+}
+```
+
+On successful enrichment, `google_status` is `available` and `google` carries the live Place Details response, including its third-party attribution. Opt-in responses use `Cache-Control: no-store`. Live content stays outside the catalogue and provider display must follow Google’s attribution and applicable map-use rules. Explicit lookups can incur Place Details charges. [Google Places policy](https://developers.google.com/maps/documentation/places/web-service/policies)
+
+`GET /cafes/search` searches the independent catalogue. Supply a name prefix, a tag, or both. Multiple conditions are combined with AND.
+
+| Parameter | Behavior |
+| --- | --- |
+| `q` | Case-insensitive literal name prefix, 2–100 characters |
+| `tag` | Case-insensitive exact tag, 1–64 characters |
+| `min_rating` | Optional minimum rating from 0 to 5 |
+| `price_level` | Optional exact price level from 0 to 4 |
+| `sort` | `name` by default, or `rating` for highest rated first with unrated cafes last |
+| `limit`, `offset` | Same bounds and defaults as nearby search |
+
+```http
+GET /cafes/search?q=Example&tag=wifi&min_rating=4&price_level=2&sort=rating&limit=10
+```
+
+```json
+{"items": [], "limit": 10, "offset": 0, "next_offset": null}
+```
+
+Search binds parameters and treats `%`, `_`, and the escape character literally. Migration `0004_index_cafe_search` adds a B-tree pattern index on the lowercased name and a GIN expression index on lowercased tags. Sorting uses case-insensitive name and UUID as tie-breakers. As with nearby search, one query fetches one extra row for pagination. Prefix and tag matching follow PostgreSQL case conversion and do not add accent folding, transliteration, or fuzzy matching. Offset pages may shift when the catalogue changes.
+
+Nearby and search can discover only cafes already in the independent catalogue. Live Google details can supplement a linked record when requested. They do not populate the catalogue or add search results.
 
 ## Google Places and Redis
 

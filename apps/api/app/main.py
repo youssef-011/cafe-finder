@@ -21,7 +21,7 @@ from app.routers.cafes import router as cafes_router
 from app.routers.health import router as health_router
 from app.routers.users import router as users_router
 from app.services.authentication import AuthenticationService, AuthenticationUnavailable
-from app.services.nearby_cafes import NearbyCafeService
+from app.services.cafes import CafeService
 from app.services.passwords import PasswordWork
 from app.services.registration import RegistrationService
 from app.services.tokens import InvalidAuthentication, JwtTokens
@@ -43,7 +43,6 @@ def create_app(
         database = Database(database_settings)
         passwords = PasswordWork()
         app.state.registration = RegistrationService(database, passwords)
-        app.state.nearby_cafes = NearbyCafeService(database)
         app.state.authentication = None
         if signing.secret is not None:
             tokens = JwtTokens(
@@ -61,6 +60,7 @@ def create_app(
         try:
             async with open_google_places(places_config) as places:
                 app.state.google_places = places
+                app.state.cafes = CafeService(database, places)
                 yield
         finally:
             await run_in_threadpool(database.dispose)

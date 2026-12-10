@@ -16,7 +16,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T8  Cafe model (PostGIS point, name, address, rating, price level, tags, google_place_id)
 - [x] T9  Google Places client (server-side only) + response caching with TTL
 - [x] T10 `GET /cafes/nearby?lat&lng&radius` using PostGIS distance query + pagination
-- [ ] T11 `GET /cafes/{id}` + search by name/tag
+- [x] T11 `GET /cafes/{id}` + search by name/tag
 - [ ] T12 Favorites (add/remove/list) per user
 - [ ] T13 Reviews (create/list/aggregate rating) with ownership rules
 - [ ] T14 Rate limiting + consistent error format + request logging

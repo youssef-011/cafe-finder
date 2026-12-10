@@ -9,6 +9,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -49,3 +50,11 @@ class Cafe(Base):
         ARRAY(String(64)), server_default=text("'{}'")
     )
     google_place_id: Mapped[str | None] = mapped_column(Text(collation="C"))
+
+
+Index(
+    "ix_cafes_name_prefix",
+    func.lower(Cafe.name).label("search_name"),
+    postgresql_ops={"search_name": "text_pattern_ops"},
+)
+Index("ix_cafes_search_tags", func.cafe_search_tags(Cafe.tags), postgresql_using="gin")

@@ -157,14 +157,14 @@ async def test_nearby_paginates_with_uuid_tie_break_and_empty_tail(
 async def test_empty_catalogue_and_route_rate_limit(
     nearby_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.services.nearby_cafes.REQUESTS_PER_WINDOW", 1)
+    monkeypatch.setattr("app.services.cafes.REQUESTS_PER_WINDOW", 1)
     first = await nearby_client.get(URL, params=ORIGIN)
     assert first.status_code == 200
     assert first.json() == {"items": [], "limit": 20, "offset": 0, "next_offset": None}
     second = await nearby_client.get(URL, params=ORIGIN)
     assert second.status_code == 429
     assert 1 <= int(second.headers["Retry-After"]) <= 60
-    monkeypatch.setattr("app.services.nearby_cafes.monotonic", lambda: monotonic() + 61)
+    monkeypatch.setattr("app.services.cafes.monotonic", lambda: monotonic() + 61)
     assert (await nearby_client.get(URL, params=ORIGIN)).status_code == 200
 
 
