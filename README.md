@@ -12,4 +12,4 @@ Cafe Finder is a project for discovering nearby cafés in Egypt using live place
 
 ## Development status
 
-The repository contains the monorepo structure and shared editor settings. Local setup commands will be added as each app is introduced. See [PLAN.md](PLAN.md) for the implementation order and [AGENTS.md](AGENTS.md) for project conventions.
+The API provides a `/health` endpoint and interactive OpenAPI docs. See the [API setup guide](apps/api/README.md) for local run and verification commands, [PLAN.md](PLAN.md) for the implementation order, and [AGENTS.md](AGENTS.md) for project conventions.
