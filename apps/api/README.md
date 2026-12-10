@@ -62,6 +62,16 @@ The API and migrations use the `public` schema. The initial revision, `0001_enab
 
 Revision `0002_create_users` adds the users table. Downgrading that revision drops the users table and its data. Use `Base` for new ORM models and import their modules in the Alembic environment so autogeneration sees their tables. Autogeneration reflects only modeled tables, keeping PostGIS objects outside its scope. Write table-drop migrations explicitly. The API liveness endpoint can still run without database settings or a database connection.
 
+## Cafe catalogue
+
+Revision `0003_create_cafes` adds the `cafes` table. A cafe has a UUID, nonblank name and address, a required location, and a tag array that defaults to empty. Ratings (`0–5`), price levels (`0–4`), and the Google place ID are optional. Place IDs are stored as case-sensitive text, and each non-null ID can link to one cafe. Use the raw Google `id` value when linking a cafe.
+
+`CafeCreate` and `CafeResponse` expose named `latitude` and `longitude` fields in degrees. Latitude ranges from −90 to 90 and longitude from −180 to 180. The repository writes PostGIS points in `POINT(longitude latitude)` order, so X is longitude and Y is latitude. It flushes into the caller's transaction. The `geography(POINT, 4326)` column and GiST index support meter-based radius filtering with `ST_DWithin` and distance measurement with `ST_Distance`, including across different latitudes. Cast to geometry only when extracting coordinate components. [PostGIS distance and index guidance](https://postgis.net/docs/ST_DWithin.html)
+
+The durable catalogue is for data collected independently or licensed for permanent storage. `google_place_id` is the link to Google Places and can be retained under the place ID exemption. Google-sourced names, addresses, ratings, pricing, categories, coordinates, and payloads stay out of this table. Evaluate any temporary cache against the terms that apply to the Google billing account and the specific fields before implementing it. Provider-only results can be fetched at request time without creating a catalogue row. [Google Places storage policy](https://developers.google.com/maps/documentation/places/web-service/policies)
+
+Downgrading `0003_create_cafes` drops the cafe table and its data. The integration suite exercises the upgrade from `0002_create_users`, downgrade, and re-upgrade in a disposable database.
+
 ## Verification
 
 GitHub Actions runs these commands on Python 3.12 for pushes to `main` and pull requests targeting `main`. CI provides an isolated PostGIS service. Each integration test creates a uniquely named database from `template0` and deletes only that database when it finishes. Redis is independent of registration.

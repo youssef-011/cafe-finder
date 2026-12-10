@@ -1,10 +1,12 @@
 from alembic import context
+from geoalchemy2 import alembic_helpers
 from sqlalchemy.engine import Connection
 
-from app.db import create_db_engine
-from app.models.user import User
+from app.db import Base, create_db_engine
+from app.models import cafe as cafe
+from app.models import user as user
 
-target_metadata = User.metadata
+target_metadata = Base.metadata
 
 
 def include_name(name: str | None, type_: str, _parent_names: object) -> bool:
@@ -17,6 +19,7 @@ def run_online(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         include_name=include_name,
+        render_item=alembic_helpers.render_item,
     )
     with context.begin_transaction():
         context.run_migrations()
