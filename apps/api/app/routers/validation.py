@@ -2,10 +2,9 @@ from collections.abc import Callable, Coroutine
 
 from fastapi import Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
-from app.schemas.user import ErrorResponse
+from app.routers.protection import error_response
 
 
 class RedactedValidationRoute(APIRoute):
@@ -20,7 +19,6 @@ class RedactedValidationRoute(APIRoute):
             try:
                 return await handler(request)
             except RequestValidationError:
-                error = ErrorResponse(detail=self.validation_message)
-                return JSONResponse(status_code=422, content=error.model_dump())
+                return error_response(422, self.validation_message)
 
         return handle

@@ -19,7 +19,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T11 `GET /cafes/{id}` + search by name/tag
 - [x] T12 Favorites (add/remove/list) per user
 - [x] T13 Reviews (create/list/aggregate rating) with ownership rules
-- [ ] T14 Rate limiting + consistent error format + request logging
+- [x] T14 Rate limiting + consistent error format + request logging
 - [ ] T15 Seed script with real cafes for one city (Alexandria or Cairo)
 - [ ] T16 OpenAPI cleanup + `docs/architecture.md` (diagram + decisions)
 

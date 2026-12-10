@@ -4,7 +4,7 @@ The FastAPI backend runs on Python 3.12. Use [uv](https://docs.astral.sh/uv/) to
 
 ```sh
 uv sync --locked
-uv run --locked uvicorn app.main:create_app --factory --reload
+uv run --locked uvicorn app.main:create_app --factory --reload --no-proxy-headers --no-access-log
 ```
 
 Open <http://127.0.0.1:8000/docs> for the interactive API reference. `GET /health` returns HTTP 200 and `{"status":"ok"}` when the API can serve requests. This is a liveness endpoint and requires no external services.
@@ -230,7 +230,7 @@ The synchronous handlers run in FastAPI's worker pool. The favorites service own
 | `PUT /cafes/{cafe_id}/reviews/{review_id}` | Review owner's access token | `200 OK` with the replacement rating and comment |
 | `DELETE /cafes/{cafe_id}/reviews/{review_id}` | Review owner's access token | `204 No Content` with an empty body |
 
-Send `Authorization: Bearer <access-token>` for writes. The validated token determines the owner. A missing review, a review on a different cafe, and an attempted write by another user all return `404`. Creation and listing return `404` for a missing cafe. Invalid authentication returns `401`, and invalid inputs return `422`. Public reads share the catalogue's existing per-worker, per-address rate limit.
+Send `Authorization: Bearer <access-token>` for writes. The validated token determines the owner. A missing review, a review on a different cafe, and an attempted write by another user all return `404`. Creation and listing return `404` for a missing cafe. Invalid authentication returns `401`, and invalid inputs return `422`. Public reads share the distributed catalogue limit.
 
 POST and PUT require an integer `rating` from 1 through 5. The optional `comment` must have 1–2,000 characters after trimming and may contain line breaks and tabs. A missing or null comment on PUT clears the existing comment. Treat comments as untrusted text and render them through text nodes or escaped templates. Responses contain review and cafe IDs plus timestamps. Reviewer account details are private.
 
@@ -274,6 +274,33 @@ The backend exposes a reusable Places API (New) client through the application l
 **Manual setup.** In a Google Cloud project with billing configured, enable **Places API (New)**. Create a backend key restricted to that API and to the backend's public egress IP addresses. Put it in `CAFE_FINDER_PLACES_API_KEY` in the ignored root `.env` or inject it through the server's secret manager. The client sends it in the `X-Goog-Api-Key` header. Configure `CAFE_FINDER_PLACES_REDIS_URL` to enable caching. The Compose Redis URL is `redis://127.0.0.1:6379/0` with the default port. Use `rediss://` for a remote TLS-enabled Redis service. An unset API key leaves the Places client disabled. [Google Cloud key setup](https://developers.google.com/maps/documentation/places/web-service/get-api-key) · [API key security](https://developers.google.com/maps/api-security-best-practices)
 
 Optional environment settings are `CAFE_FINDER_PLACES_TIMEOUT_SECONDS` (default 3, range 0.1–10), `CAFE_FINDER_PLACES_MAX_ATTEMPTS` (default 3, range 1–3), and `CAFE_FINDER_PLACES_ID_CACHE_TTL_SECONDS` (default 86400, range 1–2592000). Each Google attempt has a wall-clock deadline. Network failures, timeouts, and selected transient HTTP statuses retry with exponential backoff. Quota, authentication, validation, redirect, and malformed-response failures return immediately as sanitized errors. Redis commands have a short deadline, and the HTTP client and Redis pool close on application shutdown.
+
+## API protection
+
+Copy the rate-limit settings from the root `.env.example`. Set `CAFE_FINDER_RATE_KEY_SECRET` in the ignored root `.env` or a secret manager. Generate 64 random hex characters with `uv run --locked python -c "import secrets; print(secrets.token_hex(32))"`. Use a secret independent of JWT signing and share the same secret, namespace, settings, and rate Redis primary across every worker and replica serving the deployment. Use a distinct namespace per deployment and restrict Redis network and ACL access. The Compose URL uses logical database 1 and the optional Places ID cache uses database 0. For remote Redis, use `rediss://` with verified TLS and configure a non-evicting rate-limit store.
+
+| Policy | Default | Identity |
+| --- | --- | --- |
+| Registration | 5 per minute | Client |
+| Login | 10 per minute | Client |
+| Refresh | 30 per minute | Client |
+| Bearer-authenticated routes, including `/me` and favorites listing | 120 per minute | Client, before verifying the token |
+| Catalogue and review reads | 60 per minute combined | Client |
+| Favorites and review writes | 30 per minute combined | Validated user, in addition to the client bearer limit |
+| Live Google enrichment | 10 upstream attempts per minute | Client, in addition to the catalogue quota |
+| Live Google enrichment deployment cap | 300 upstream attempts per hour | All clients and workers |
+
+`CAFE_FINDER_RATE_WINDOW_SECONDS` sets the common client and user window. Each policy's `*_LIMIT` can be configured independently. `CAFE_FINDER_RATE_GOOGLE_GLOBAL_WINDOW_SECONDS` sets the separate deployment cap window. Each fixed window starts on the first admitted operation. Redis runs one Lua check per decision and sets the expiry atomically. Refused requests consume no further capacity in the checked buckets. Google checks its client and deployment quotas together before each outbound attempt, including retries. Local-only details, missing links, and missing Google configuration make no outbound attempts and use only the catalogue quota. [Redis fixed-window counters](https://redis.io/docs/latest/commands/incr/)
+
+All rate-limit denials return `429` with the remaining wait rounded up in the `Retry-After` header. When multiple counters are exhausted, the header gives the longest wait. The body is `{"detail":"Rate limit exceeded."}`. Missing limiter configuration, Redis connection errors, and Redis timeouts fail closed on every limited route with `503` and `{"detail":"Request protection is unavailable."}`. Authentication, database operations guarded by the failed check, and Google attempts do not proceed. `/health` remains a liveness endpoint independent of Redis and PostgreSQL. API schema and documentation routes are also independent. The pool reconnects on later requests. A Redis timeout may still have consumed a counter increment. The local Argon2id concurrency guard remains separate.
+
+The app uses the ASGI connection's client address and never parses forwarding headers itself. IPv4-mapped addresses use the IPv4 bucket, IPv6 clients share a bucket within their /64, and missing or invalid addresses share one fallback bucket. The direct-run command disables forwarding. Behind a proxy, restrict backend access to the proxy, configure it to strip client-supplied forwarding headers and set the verified client address, and run Uvicorn with `--proxy-headers --forwarded-allow-ips` set to explicit trusted proxy addresses or networks. Never use a wildcard trust list. [Uvicorn proxy settings](https://uvicorn.dev/settings/)
+
+Redis keys contain the deployment namespace, policy, and an HMAC of the relevant client address or user ID. They contain no raw addresses, user IDs, credentials, emails, or tokens. The structured request event records method, route template, status, and duration. It omits raw paths, queries, identities, headers, and bodies. Keep Uvicorn's raw access log disabled using `--no-access-log` and apply equivalent redaction at the proxy.
+
+### Backend audit follow-up
+
+Fixed windows allow bursts around expiry, and clients behind shared addresses share quotas. Login and refresh use client quotas, so traffic distributed across many addresses can evade those quotas. Use the deployment-wide Google cap alongside Google Cloud quotas and billing alerts. Redis restarts, failover to an out-of-date replica, eviction, or changes to the namespace or identity secret can reset coverage. The limiter targets a single logical Redis primary and does not support Redis Cluster routing. Redis outage monitoring matters because protected routes return `503` until checks recover. The API budgets operate after HTTP parsing begins, so apply request-size and connection limits at the edge.
 
 ## Verification
 

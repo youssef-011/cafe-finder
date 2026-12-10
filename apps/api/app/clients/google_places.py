@@ -1,6 +1,6 @@
 import logging
 from asyncio import sleep, timeout
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from contextvars import ContextVar
 from enum import StrEnum
@@ -8,11 +8,9 @@ from urllib.parse import quote
 
 import httpx
 from pydantic import ValidationError
-from redis.asyncio import Redis
-from redis.asyncio.retry import Retry
-from redis.backoff import NoBackoff
 
-from app.clients.place_id_cache import REDIS_TIMEOUT_SECONDS, PlaceIdCache
+from app.clients.place_id_cache import PlaceIdCache
+from app.clients.redis_pool import redis_pool
 from app.config import PlacesSettings
 from app.schemas.places import GooglePlaceDetails, PlaceDetailsRequest, PlaceIdentifier
 
@@ -100,24 +98,41 @@ class GooglePlacesClient:
             await self._cache.put(request.place_id, place)
         return place
 
-    async def get_place(self, request: PlaceDetailsRequest) -> GooglePlaceDetails:
-        return await self._fetch(request, PLACE_DETAILS_MASK, GooglePlaceDetails)
+    async def get_place(
+        self,
+        request: PlaceDetailsRequest,
+        *,
+        before_attempt: Callable[[], Awaitable[None]] | None = None,
+    ) -> GooglePlaceDetails:
+        return await self._fetch(
+            request, PLACE_DETAILS_MASK, GooglePlaceDetails, before_attempt
+        )
 
     async def _fetch[Result: PlaceIdentifier](
-        self, request: PlaceDetailsRequest, field_mask: str, schema: type[Result]
+        self,
+        request: PlaceDetailsRequest,
+        field_mask: str,
+        schema: type[Result],
+        before_attempt: Callable[[], Awaitable[None]] | None = None,
     ) -> Result:
         for attempt in range(1, self._max_attempts):
             try:
-                return await self._attempt(request, field_mask, schema)
+                return await self._attempt(request, field_mask, schema, before_attempt)
             except PlacesError as error:
                 if error.kind not in _RETRYABLE:
                     raise
                 await sleep(0.25 * 2 ** (attempt - 1))
-        return await self._attempt(request, field_mask, schema)
+        return await self._attempt(request, field_mask, schema, before_attempt)
 
     async def _attempt[Result: PlaceIdentifier](
-        self, request: PlaceDetailsRequest, field_mask: str, schema: type[Result]
+        self,
+        request: PlaceDetailsRequest,
+        field_mask: str,
+        schema: type[Result],
+        before_attempt: Callable[[], Awaitable[None]] | None,
     ) -> Result:
+        if before_attempt is not None:
+            await before_attempt()
         context_token = _places_request.set(True)
         try:
             async with timeout(self._timeout):
@@ -165,14 +180,6 @@ async def open_google_places(
         )
         cache = None
         if settings.redis_url is not None:
-            redis = await stack.enter_async_context(
-                Redis.from_url(
-                    settings.redis_url.get_secret_value(),
-                    socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
-                    socket_timeout=REDIS_TIMEOUT_SECONDS,
-                    protocol=2,
-                    retry=Retry(NoBackoff(), 0),
-                )
-            )
+            redis = await stack.enter_async_context(redis_pool(settings.redis_url))
             cache = PlaceIdCache(redis, settings.id_cache_ttl_seconds)
         yield GooglePlacesClient(http, settings, cache)

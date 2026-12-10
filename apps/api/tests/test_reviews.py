@@ -74,7 +74,7 @@ async def test_review_validation_never_opens_a_session(
         assert (await client.get(url)).status_code == 422
 
 
-async def test_review_database_errors_are_sanitized_and_public_reads_are_limited(
+async def test_review_database_errors_are_sanitized(
     client: AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -84,14 +84,9 @@ async def test_review_database_errors_are_sanitized_and_public_reads_are_limited
 
     monkeypatch.setattr(ReviewRepository, "list_for_cafe", broken_read)
     monkeypatch.setattr(Database, "sessions", lambda _: sessionmaker())
-    monkeypatch.setattr("app.services.cafes.REQUESTS_PER_WINDOW", 1)
     path = f"/cafes/{uuid4()}/reviews"
     response = await client.get(path)
     assert response.status_code == 503
     assert response.json() == {"detail": "Reviews are unavailable."}
     assert "reviews.database_error" in caplog.text
     assert "private" not in caplog.text + response.text
-
-    limited = await client.get(f"{path}/{uuid4()}")
-    assert limited.status_code == 429
-    assert 1 <= int(limited.headers["retry-after"]) <= 60

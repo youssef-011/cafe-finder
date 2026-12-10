@@ -75,25 +75,68 @@ class PlacesSettings(BaseSettings):
     @field_validator("redis_url")
     @classmethod
     def validate_redis_url(cls, url: SecretStr | None) -> SecretStr | None:
-        if url is None:
-            return None
-        raw_url = url.get_secret_value()
-        message = "Places Redis URL must be a redis:// or rediss:// host with an optional database number"
-        try:
-            parts = urlsplit(raw_url)
-            port = parts.port
-        except ValueError:
-            raise ValueError(message) from None
-        if (
-            parts.scheme not in {"redis", "rediss"}
-            or not parts.hostname
-            or port == 0
-            or not re.fullmatch(r"(?:/[0-9]+)?", parts.path)
-            or "?" in raw_url
-            or "#" in raw_url
-            or any(
-                char.isspace() or ord(char) < 32 or ord(char) == 127 for char in raw_url
-            )
+        return _validate_redis_url(url)
+
+
+def _validate_redis_url(url: SecretStr | None) -> SecretStr | None:
+    if url is None:
+        return None
+    raw_url = url.get_secret_value()
+    message = "Redis URL must be a redis:// or rediss:// host with an optional database number"
+    try:
+        parts = urlsplit(raw_url)
+        port = parts.port
+    except ValueError:
+        raise ValueError(message) from None
+    if (
+        parts.scheme not in {"redis", "rediss"}
+        or not parts.hostname
+        or port == 0
+        or not re.fullmatch(r"(?:/[0-9]+)?", parts.path)
+        or "?" in raw_url
+        or "#" in raw_url
+        or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in raw_url)
+    ):
+        raise ValueError(message)
+    return url
+
+
+class RateLimitSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="CAFE_FINDER_RATE_",
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    redis_url: SecretStr | None = None
+    key_secret: SecretStr | None = None
+    namespace: str = Field(default="default", pattern=r"^[a-zA-Z0-9_-]{1,32}$")
+    window_seconds: int = Field(default=60, ge=1, le=3600)
+    registration_limit: int = Field(default=5, ge=1, le=100_000)
+    login_limit: int = Field(default=10, ge=1, le=100_000)
+    refresh_limit: int = Field(default=30, ge=1, le=100_000)
+    session_limit: int = Field(default=120, ge=1, le=100_000)
+    catalogue_limit: int = Field(default=60, ge=1, le=100_000)
+    write_limit: int = Field(default=30, ge=1, le=100_000)
+    google_limit: int = Field(default=10, ge=1, le=100_000)
+    google_global_limit: int = Field(default=300, ge=1, le=100_000)
+    google_global_window_seconds: int = Field(default=3600, ge=1, le=86_400)
+
+    @field_validator("redis_url")
+    @classmethod
+    def validate_redis_url(cls, url: SecretStr | None) -> SecretStr | None:
+        return _validate_redis_url(url)
+
+    @field_validator("key_secret")
+    @classmethod
+    def validate_key_secret(cls, secret: SecretStr | None) -> SecretStr | None:
+        if secret is not None and not re.fullmatch(
+            r"[0-9a-fA-F]{64}", secret.get_secret_value()
         ):
-            raise ValueError(message)
-        return url
+            raise ValueError(
+                "Rate limit key secret must contain 64 hexadecimal characters"
+            )
+        return secret

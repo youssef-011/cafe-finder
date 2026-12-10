@@ -2,6 +2,7 @@ from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from app.routers.protection import RATE_LIMIT_RESPONSE, limit_client
 from app.routers.validation import RedactedValidationRoute
 from app.schemas.user import ErrorResponse, UserRegistration, UserResponse
 from app.services.registration import (
@@ -25,7 +26,9 @@ def get_registration_service(request: Request) -> RegistrationService:
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_client("registration"))],
     responses={
+        **RATE_LIMIT_RESPONSE,
         409: {"model": ErrorResponse},
         422: {"model": ErrorResponse},
         503: {"model": ErrorResponse},

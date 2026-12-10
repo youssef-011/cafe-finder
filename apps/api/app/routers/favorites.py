@@ -4,7 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.routers.auth import get_current_user
+from app.routers.auth import get_current_user, get_current_writer
+from app.routers.protection import RATE_LIMIT_RESPONSE
 from app.routers.validation import RedactedValidationRoute
 from app.schemas.favorite import FavoritePage, FavoritePageQuery
 from app.schemas.user import ErrorResponse, UserResponse
@@ -17,6 +18,7 @@ class FavoriteRoute(RedactedValidationRoute):
 
 router = APIRouter(prefix="/favorites", tags=["favorites"], route_class=FavoriteRoute)
 ERRORS: dict[int | str, dict[str, object]] = {
+    **RATE_LIMIT_RESPONSE,
     401: {"model": ErrorResponse},
     422: {"model": ErrorResponse},
     503: {"model": ErrorResponse},
@@ -41,7 +43,7 @@ async def favorites_unavailable_handler(_: Request, _exc: Exception) -> JSONResp
 @router.put("/{cafe_id}", status_code=204, responses=MUTATION_ERRORS)
 def add_favorite(
     cafe_id: UUID,
-    user: Annotated[UserResponse, Depends(get_current_user)],
+    user: Annotated[UserResponse, Depends(get_current_writer)],
     service: Annotated[FavoriteService, Depends(get_favorite_service)],
 ) -> Response:
     service.add(user.id, cafe_id)
@@ -51,7 +53,7 @@ def add_favorite(
 @router.delete("/{cafe_id}", status_code=204, responses=MUTATION_ERRORS)
 def remove_favorite(
     cafe_id: UUID,
-    user: Annotated[UserResponse, Depends(get_current_user)],
+    user: Annotated[UserResponse, Depends(get_current_writer)],
     service: Annotated[FavoriteService, Depends(get_favorite_service)],
 ) -> Response:
     service.remove(user.id, cafe_id)

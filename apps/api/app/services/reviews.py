@@ -12,7 +12,7 @@ from app.models.review import REVIEW_CAFE_FK, REVIEW_USER_CAFE_UNIQUE, REVIEW_US
 from app.repositories.reviews import ReviewRepository
 from app.schemas.cafe import MAX_CAFE_OFFSET
 from app.schemas.review import ReviewPage, ReviewPageQuery, ReviewResponse, ReviewWrite
-from app.services.cafes import CafeNotFound, CafeReadLimiter
+from app.services.cafes import CafeNotFound
 from app.services.tokens import InvalidAuthentication
 
 logger = logging.getLogger("uvicorn.error")
@@ -31,9 +31,8 @@ class ReviewsUnavailable(Exception):
 
 
 class ReviewService:
-    def __init__(self, database: Database, read_limiter: CafeReadLimiter) -> None:
+    def __init__(self, database: Database) -> None:
         self._database = database
-        self._read_limiter = read_limiter
 
     @contextmanager
     def _transaction(self) -> Iterator[ReviewRepository]:
@@ -60,8 +59,7 @@ class ReviewService:
         with self._transaction() as repository:
             return repository.add(cafe_id, user_id, data)
 
-    def get(self, cafe_id: UUID, review_id: UUID, client: str) -> ReviewResponse:
-        self._read_limiter.allow(client)
+    def get(self, cafe_id: UUID, review_id: UUID) -> ReviewResponse:
         with self._transaction() as repository:
             review = repository.get(cafe_id, review_id)
             if review is None:
@@ -82,10 +80,7 @@ class ReviewService:
             if not repository.remove(cafe_id, review_id, user_id):
                 raise ReviewNotFound
 
-    def list_for_cafe(
-        self, cafe_id: UUID, query: ReviewPageQuery, client: str
-    ) -> ReviewPage:
-        self._read_limiter.allow(client)
+    def list_for_cafe(self, cafe_id: UUID, query: ReviewPageQuery) -> ReviewPage:
         with self._transaction() as repository:
             page = repository.list_for_cafe(cafe_id, query)
             if page is None:

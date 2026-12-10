@@ -6,11 +6,11 @@ from pydantic import ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.clients.redis_pool import REDIS_TIMEOUT_SECONDS
 from app.schemas.places import PlaceIdCacheEntry, PlaceIdentifier
 
 logger = logging.getLogger("uvicorn.error")
 CACHE_PREFIX = "cafe-finder:places:v1:place-id:"
-REDIS_TIMEOUT_SECONDS = 0.25
 
 
 class PlaceIdCache:
