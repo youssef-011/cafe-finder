@@ -26,9 +26,10 @@ from app.routers.favorites import (
     router as favorites_router,
 )
 from app.routers.health import router as health_router
+from app.routers.reviews import router as reviews_router
 from app.routers.users import router as users_router
 from app.services.authentication import AuthenticationService, AuthenticationUnavailable
-from app.services.cafes import CafeService
+from app.services.cafes import CafeReadLimiter, CafeService
 from app.services.favorites import (
     FavoriteCafeNotFound,
     FavoriteService,
@@ -36,6 +37,7 @@ from app.services.favorites import (
 )
 from app.services.passwords import PasswordWork
 from app.services.registration import RegistrationService
+from app.services.reviews import ReviewService
 from app.services.tokens import InvalidAuthentication, JwtTokens
 
 logger = logging.getLogger("uvicorn.error")
@@ -56,6 +58,8 @@ def create_app(
         passwords = PasswordWork()
         app.state.registration = RegistrationService(database, passwords)
         app.state.favorites = FavoriteService(database)
+        cafe_read_limiter = CafeReadLimiter()
+        app.state.reviews = ReviewService(database, cafe_read_limiter)
         app.state.authentication = None
         if signing.secret is not None:
             tokens = JwtTokens(
@@ -73,7 +77,7 @@ def create_app(
         try:
             async with open_google_places(places_config) as places:
                 app.state.google_places = places
-                app.state.cafes = CafeService(database, places)
+                app.state.cafes = CafeService(database, places, cafe_read_limiter)
                 yield
         finally:
             await run_in_threadpool(database.dispose)
@@ -84,6 +88,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(cafes_router)
     app.include_router(favorites_router)
+    app.include_router(reviews_router)
     app.add_exception_handler(FavoriteCafeNotFound, favorite_cafe_not_found_handler)
     app.add_exception_handler(FavoritesUnavailable, favorites_unavailable_handler)
     app.add_exception_handler(InvalidAuthentication, invalid_authentication_handler)

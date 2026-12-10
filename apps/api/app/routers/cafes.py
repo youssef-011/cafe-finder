@@ -43,7 +43,7 @@ def get_cafe_service(request: Request) -> CafeService:
     return cast(CafeService, request.app.state.cafes)
 
 
-def _client_address(request: Request) -> str:
+def client_address(request: Request) -> str:
     return request.client.host if request.client is not None else "unknown"
 
 
@@ -72,7 +72,7 @@ def nearby_cafes(
     service: Annotated[CafeService, Depends(get_cafe_service)],
 ) -> NearbyCafePage:
     with _translate_read_errors("Nearby search"):
-        return service.nearby(query, _client_address(request))
+        return service.nearby(query, client_address(request))
 
 
 router.include_router(nearby_router)
@@ -85,7 +85,7 @@ def search_cafes(
     service: Annotated[CafeService, Depends(get_cafe_service)],
 ) -> CafeSearchPage:
     with _translate_read_errors("Cafe search"):
-        return service.search(query, _client_address(request))
+        return service.search(query, client_address(request))
 
 
 @router.get("/{id}", responses=READ_ERRORS | {404: {"model": ErrorResponse}})
@@ -97,7 +97,7 @@ async def cafe_details(
     include_google: Annotated[bool, Query()] = False,
 ) -> CafeDetailResponse:
     with _translate_read_errors("Cafe lookup"):
-        result = await service.details(id, include_google, _client_address(request))
+        result = await service.details(id, include_google, client_address(request))
     if include_google:
         response.headers["Cache-Control"] = "no-store"
     return result

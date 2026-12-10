@@ -220,6 +220,51 @@ Migration `0005_create_favorites` adds the composite primary key `(user_id, cafe
 
 The synchronous handlers run in FastAPI's worker pool. The favorites service owns one short-lived transaction per operation and rolls it back on failure. PostgreSQL resolves concurrent adds with `ON CONFLICT DO NOTHING`. Removal always targets the authenticated user's row. Listing joins favorites and cafes in one query and does not call Google Places. Successful responses send `Cache-Control: no-store`.
 
+## Reviews and ratings
+
+| Request | Authentication | Result |
+| --- | --- | --- |
+| `POST /cafes/{cafe_id}/reviews` | Access token | `201 Created` with the new review, or `409` if the caller already reviewed this cafe |
+| `GET /cafes/{cafe_id}/reviews?limit=20&offset=0` | Public | `200 OK` with a page of reviews and the cafe's app-review aggregate |
+| `GET /cafes/{cafe_id}/reviews/{review_id}` | Public | `200 OK` with the specified review |
+| `PUT /cafes/{cafe_id}/reviews/{review_id}` | Review owner's access token | `200 OK` with the replacement rating and comment |
+| `DELETE /cafes/{cafe_id}/reviews/{review_id}` | Review owner's access token | `204 No Content` with an empty body |
+
+Send `Authorization: Bearer <access-token>` for writes. The validated token determines the owner. A missing review, a review on a different cafe, and an attempted write by another user all return `404`. Creation and listing return `404` for a missing cafe. Invalid authentication returns `401`, and invalid inputs return `422`. Public reads share the catalogue's existing per-worker, per-address rate limit.
+
+POST and PUT require an integer `rating` from 1 through 5. The optional `comment` must have 1–2,000 characters after trimming and may contain line breaks and tabs. A missing or null comment on PUT clears the existing comment. Treat comments as untrusted text and render them through text nodes or escaped templates. Responses contain review and cafe IDs plus timestamps. Reviewer account details are private.
+
+```http
+POST /cafes/123e4567-e89b-42d3-a456-426614174000/reviews
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"rating": 5, "comment": "Quiet in the afternoon."}
+```
+
+```json
+{
+  "id": "2b36e6d1-1b86-46cf-a18f-4735f6e5fe01",
+  "cafe_id": "123e4567-e89b-42d3-a456-426614174000",
+  "rating": 5,
+  "comment": "Quiet in the afternoon.",
+  "created_at": "2026-12-10T12:00:00Z",
+  "updated_at": "2026-12-10T12:00:00Z"
+}
+```
+
+```http
+GET /cafes/123e4567-e89b-42d3-a456-426614174000/reviews?limit=1&offset=5
+```
+
+```json
+{"items": [], "review_rating": {"count": 1, "average": 5.0}, "limit": 1, "offset": 5, "next_offset": null}
+```
+
+The list orders reviews by creation time descending, then review UUID descending. The limit is 1–100 and the offset is 0–10,000. Pages can shift when reviews are added or removed. PostgreSQL computes the count and arithmetic mean of all app reviews for the cafe in the same statement snapshot as the page. A cafe with zero reviews returns count `0` and average `null`. This aggregate leaves the independent catalogue rating and any live Google data untouched. Review requests make no Google calls. Computing averages on demand scans the cafe's review ratings on each list request.
+
+Migration `0006_create_reviews` adds a UUID primary key, a unique user-cafe pair, rating and comment checks, an index for cafe-scoped listing, and cascading foreign keys to users and cafes. Downgrading drops the review data. The service owns the transaction, with rollback and session cleanup on failure. The unique constraint resolves concurrent creates, and SQL update and delete statements check ownership as part of the write.
+
 ## Google Places and Redis
 
 The backend exposes a reusable Places API (New) client through the application lifespan. The ID-resolution operation requests only `id`. The live Place Details operation requests `id`, `displayName`, `formattedAddress`, `location`, and `attributions`. This opts into the Place Details Pro tier for `displayName` and leaves higher-tier features such as ratings, reviews, and opening hours out of the request. The backend preserves third-party attribution text and links for display alongside the required Google Maps attribution. Check the map-use requirements for your billing region before displaying results. [Places API field masks](https://developers.google.com/maps/documentation/places/web-service/place-details) · [Attribution policy](https://developers.google.com/maps/documentation/places/web-service/policies)

@@ -44,17 +44,13 @@ class CafeNotFound(Exception):
     """The independent catalogue does not contain this cafe."""
 
 
-class CafeService:
-    def __init__(
-        self, database: Database, google_places: GooglePlacesClient | None
-    ) -> None:
-        self._database = database
-        self._google_places = google_places
+class CafeReadLimiter:
+    def __init__(self) -> None:
         self._rate_lock = Lock()
         self._window_end = monotonic() + WINDOW_SECONDS
         self._counts: dict[str, int] = {}
 
-    def _allow_read(self, client: str) -> None:
+    def allow(self, client: str) -> None:
         with self._rate_lock:
             now = monotonic()
             if now >= self._window_end:
@@ -67,9 +63,21 @@ class CafeService:
                 raise CafeRateLimited(ceil(self._window_end - now))
             self._counts[client] = count + 1
 
+
+class CafeService:
+    def __init__(
+        self,
+        database: Database,
+        google_places: GooglePlacesClient | None,
+        read_limiter: CafeReadLimiter,
+    ) -> None:
+        self._database = database
+        self._google_places = google_places
+        self._read_limiter = read_limiter
+
     @contextmanager
     def _repository(self, client: str, failure_event: str) -> Iterator[CafeRepository]:
-        self._allow_read(client)
+        self._read_limiter.allow(client)
         try:
             with self._database.sessions()() as session:
                 yield CafeRepository(session)
