@@ -32,7 +32,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T20 Map + nearby list screen (mobile-first, bottom sheet on phones)
 - [x] T21 Cafe detail page + reviews UI
 - [x] T22 Auth screens + favorites
-- [ ] T23 Motion pass (page transitions, list stagger, sheet spring), reduced-motion safe
+- [x] T23 Motion pass (page transitions, list stagger, sheet spring), reduced-motion safe
 - [ ] T24 `$impeccable audit` + fixes at 360px, 768px, 1280px
 - [ ] T25 `$impeccable polish`, Lighthouse pass, SEO + OG image
 

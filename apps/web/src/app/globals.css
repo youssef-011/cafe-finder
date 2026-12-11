@@ -158,3 +158,11 @@
   :root { --motion-control: 0ms; --motion-selection: 0ms; --motion-sheet: 0ms; }
   .button:active:not([aria-disabled="true"]) { transform: none; }
 }
+@keyframes page-enter {
+  from { opacity: .9; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-entrance { animation: page-enter var(--motion-control) ease-out; }
+}

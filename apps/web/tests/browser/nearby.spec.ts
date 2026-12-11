@@ -6,6 +6,36 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
 });
 
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test("nearby motion, keyboard control and route navigation with " + reducedMotion, async ({ page }) => {
+    const enabled = reducedMotion === "no-preference";
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.route("**/api/nearby?**", route => route.fulfill({ json: {
+      items: [cafe, { ...cafe, id: "two", name: "Second demo café" }], next_offset: null,
+    } }));
+    await page.goto("/#nearby");
+    const sheet = page.getByRole("region", { name: "Nearby cafe list" });
+    const row = sheet.getByRole("listitem").nth(1);
+    await expect(row).toHaveCSS("animation-name", enabled ? "nearby-row-enter" : "none");
+    if (enabled) await expect(row).toHaveCSS("animation-delay", "0.02s");
+    await expect(sheet).toHaveCSS("animation-name", "none");
+    const toggle = page.getByRole("button", { name: /Show (full list|map and list)/ });
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toHaveCSS("animation-name", enabled ? "sheet-expand" : "none");
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(sheet).toHaveCSS("animation-name", enabled ? "sheet-return" : "none");
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(sheet).toHaveCSS("animation-name", "none");
+    await sheet.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/cafes\/one$/);
+    await expect(page.locator(".page-entrance")).toHaveCSS("animation-name", enabled ? "page-enter" : "none");
+  });
+}
+
 test("phone sheet, accessible selection, attribution, paging and full list work without tiles", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const queries: URLSearchParams[] = [];

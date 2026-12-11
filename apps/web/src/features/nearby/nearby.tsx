@@ -1,6 +1,7 @@
 "use client";
 
 import "./nearby.css";
+import { resultDelay } from "./motion";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -34,7 +35,8 @@ function Results({ origin, radius, label, onSearch }: {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
-  const [listOnly, setListOnly] = useState(false);
+  const [view, setView] = useState<"initial" | "list" | "map">("initial");
+  const listOnly = view === "list";
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const selectPin = useCallback((id: string) => {
     setSelected(id);
@@ -72,17 +74,17 @@ function Results({ origin, radius, label, onSearch }: {
   }
   return <>
     <div className="scope-line"><p>Within {radius / 1000} km of <strong>{label}</strong></p>
-      <button className="view-toggle" onClick={() => setListOnly(!listOnly)} aria-pressed={listOnly}>{listOnly ? "Show map and list" : "Show full list"}</button>
+      <button className="view-toggle" onClick={() => setView(listOnly ? "map" : "list")} aria-pressed={listOnly}>{listOnly ? "Show map and list" : "Show full list"}</button>
     </div>
     <div className="discovery" data-list-only={listOnly}>
       {!listOnly && <MapBoundary><CafeMap origin={origin} radius={radius} items={page.items} selected={selected} onSelect={selectPin} onSearch={onSearch} /></MapBoundary>}
-      <section className="result-sheet" aria-label="Nearby cafe list">
+      <section className="result-sheet" data-view={view} aria-label="Nearby cafe list">
         <h3>Nearest cafés</h3>
         <div role="status" aria-live="polite">{busy ? "Finding nearby cafés…" : error ?
           <Notice kind="error">{error}</Notice> : !page.items.length ? "No cafés in this area. Try a wider radius or another district." :
           <span>Showing {offset + 1}–{offset + page.items.length} by distance</span>}</div>
         {error && <button className="button button-secondary" onClick={() => navigate(offset)}>Retry search</button>}
-        <ol start={offset + 1}>{page.items.map((place, i) => <li key={place.id}>
+        <ol start={offset + 1}>{page.items.map((place, i) => <li key={place.id} style={{ animationDelay: resultDelay(i) }}>
           <button className="cafe-row" aria-pressed={selected === place.id} onClick={() => setSelected(place.id)}
             ref={node => { if (node) rows.current.set(place.id, node); else rows.current.delete(place.id); }}>
             <span className="row-index">{i + 1}</span>

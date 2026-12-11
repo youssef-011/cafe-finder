@@ -68,3 +68,11 @@ npm run test:browser
 ```
 
 The browser suite starts the production shell on loopback. It covers reflow at 360, 768, and 1280 px, keyboard access, visible focus, reduced motion, computed contrast, actual local font requests and Arabic shaping, and status feedback. The service-status UI scenarios use mocked responses. The unit suite covers the server transport and session boundary. To use an existing supported Chrome installation for local browser checks, set `PLAYWRIGHT_CHANNEL=chrome`.
+
+## Motion and keyboard interaction
+
+Navigation brings the new page into view over 150 ms while the masthead stays in place.
+Nearby results enter in reading order at 20 ms intervals, capped at a 100 ms delay.
+On phones the list settles over 280 ms when a reader switches between map and full list.
+The toggle retains keyboard focus. All three effects use CSS and respect the system
+reduced-motion preference. Links and controls work immediately in either mode.
