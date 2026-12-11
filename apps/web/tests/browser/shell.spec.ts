@@ -1,15 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+});
+
 test("the shell reflows from phone to desktop with a loaded editorial image", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Find a cafe in Cairo");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Find your kind of café.");
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
   const image = page.getByRole("img", { name: /sunlight/i });
   await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth > 0)).toBe(true);
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    const action = await page.getByRole("link", { name: "About the guide" }).boundingBox();
+    const action = await page.getByRole("link", { name: "Explore cafes" }).boundingBox();
     const figure = await image.boundingBox();
     expect(action).not.toBeNull();
     expect(figure).not.toBeNull();
@@ -31,7 +35,7 @@ test("keyboard access, focus, contrast, and reduced motion use the implemented s
   await expect(skip).toHaveCSS("outline-color", "rgb(36, 79, 160)");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  const action = page.getByRole("link", { name: "About the guide" });
+  const action = page.getByRole("link", { name: "Explore cafes" });
   await expect(action).toHaveCSS("transition-duration", "0s, 0s");
   const ratio = await action.evaluate((node) => {
     const style = getComputedStyle(node);
@@ -93,7 +97,7 @@ test("the status control presents rate limiting, unavailability, and recovery", 
   });
   await page.goto("/");
   const check = page.getByRole("button", { name: "Check API status" });
-  const notice = page.getByRole("status");
+  const notice = page.locator(".service").getByRole("status");
   await expect(notice).toContainText("Check whether");
   await check.click();
   await expect(notice).toContainText("Try again in 7 seconds");

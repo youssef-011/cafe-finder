@@ -1,3 +1,4 @@
+import { Nearby } from "../features/nearby/nearby";
 import Image from "next/image";
 import editorialCafe from "./editorial-cafe.webp";
 import { ServiceStatus } from "../features/guide/service-status";
@@ -7,9 +8,9 @@ export default function Home() {
     <>
       <section className="hero editorial-grid" aria-labelledby="hero-heading">
         <div className="hero-copy">
-          <h1 id="hero-heading">Find a cafe in Cairo</h1>
-          <p>Find a place to work, catch up, or take a break.</p>
-          <a className="button button-primary" href="#guide">About the guide</a>
+          <h1 id="hero-heading">Find your kind of café.</h1>
+          <p>Explore Cairo’s cafés for a quiet study session, a catch-up with friends, or a break in the city.</p>
+          <a className="button button-primary" href="#nearby">Explore cafes</a>
         </div>
         <figure className="hero-figure">
           <Image
@@ -21,6 +22,7 @@ export default function Home() {
           <figcaption>Illustrative image</figcaption>
         </figure>
       </section>
+      <Nearby />
       <section id="guide" className="guide editorial-grid" aria-labelledby="guide-heading">
         <div className="guide-copy">
           <h2 id="guide-heading">Guide coverage</h2>

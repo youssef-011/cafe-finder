@@ -1,9 +1,11 @@
 import "server-only";
+import { readNearby, validNearbyQuery } from "../api/nearby.ts";
 import { readHealth, readProblem, readProfile } from "../api/contracts.ts";
 import { readOrigin } from "./config.ts";
 import { permitsWrite, readAccess } from "./session.ts";
 
 const routes = {
+  nearby: { path: "/cafes/nearby", read: readNearby, requiresSession: false },
   health: { path: "/health", read: readHealth, requiresSession: false },
   me: { path: "/me", read: readProfile, requiresSession: true },
 } as const;
@@ -32,7 +34,7 @@ function reply(head: boolean, status: number, payload: object | null, headers = 
 
 export async function proxyRequest(resource: string, request: Request, options: ProxyOptions): Promise<Response> {
   const head = request.method === "HEAD";
-  if (resource !== "health" && resource !== "me") {
+  if (resource !== "health" && resource !== "me" && resource !== "nearby") {
     return reply(head, 404, { detail: "API route not found." });
   }
 
@@ -46,7 +48,8 @@ export async function proxyRequest(resource: string, request: Request, options: 
     headers.set("allow", "GET, HEAD");
     return reply(head, 405, { detail: "Method not allowed." }, headers);
   }
-  if (new URL(request.url).search) return reply(head, 422, { detail: "This route accepts no query parameters." });
+  const query = new URL(request.url).searchParams;
+  if (resource === "nearby" ? !validNearbyQuery(query) : query.size > 0) return reply(head, 422, { detail: "Invalid query parameters." });
   if (route.requiresSession && !access) {
     const headers = responseHeaders();
     headers.set("www-authenticate", "Bearer");
@@ -61,7 +64,9 @@ export async function proxyRequest(resource: string, request: Request, options: 
   if (route.requiresSession && access) headers.set("authorization", `Bearer ${access}`);
 
   try {
-    const upstream = await (options.fetchUpstream ?? fetch)(new URL(route.path, origin), {
+    const target = new URL(route.path, origin);
+    target.search = query.toString();
+    const upstream = await (options.fetchUpstream ?? fetch)(target, {
       method: "GET",
       headers,
       cache: "no-store",

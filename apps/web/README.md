@@ -4,7 +4,7 @@ Cafe Finder uses Next.js App Router, React, strict TypeScript, and Tailwind. The
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. From `apps/web`, run `npm ci`, copy `.env.example` to the ignored `.env.local`, and run `npm run dev`. Open `http://localhost:3000`. Start FastAPI by following the [API setup](../api/README.md) to use the shell's service-status control. FastAPI liveness works independently of PostgreSQL and Redis.
+Use Node.js 24 LTS and npm. From `apps/web`, run `npm ci`, copy `.env.example` to the ignored `.env.local`, and run `npm run dev`. Open `http://localhost:3000`. Start FastAPI by following the [API setup](../api/README.md) to use the nearby screen and service-status control. FastAPI liveness works independently of PostgreSQL and Redis.
 
 | Server environment variable | Local example | Purpose |
 | --- | --- | --- |
@@ -27,11 +27,19 @@ Fraunces and Manrope are self-hosted using `next/font/local`. The CSS loads a se
 
 ## Same-origin API
 
-`GET` and `HEAD` for `/api/health` and `/api/me` are the only proxy operations. Requests to `/api/me` require the access cookie. The proxy constructs the corresponding Bearer header on the server. A fixed route table maps requests to FastAPI, with a three-second deadline and no automatic retries. Query strings on the current routes are rejected. The proxy refuses redirects and forwards only JSON requests, never browser-supplied identity or forwarding headers.
+The proxy accepts `GET` and `HEAD` for `/api/health`, `/api/me`, and `/api/nearby`. Requests to `/api/me` require the access cookie. The proxy constructs the corresponding Bearer header on the server. A fixed route table maps requests to FastAPI, with a three-second deadline and no automatic retries. Nearby accepts named latitude (`lat`), longitude (`lng`), radius in meters, and optional limit and offset. Other routes reject query parameters. The proxy refuses redirects and forwards only JSON requests, never browser-supplied identity or forwarding headers.
 
 Responses preserve application status codes, JSON error details, `Retry-After`, `WWW-Authenticate`, and `Allow` as applicable. Responses are `no-store` and no-content responses have no body. Missing configuration and network failures return a sanitized `503`. A backend quota denial stays `429`. The interface asks the user to retry after the indicated wait and keeps rate limits distinct from an outage.
 
 The server defines host-only `HttpOnly`, `Secure`, `SameSite=Lax` cookie settings. Access uses a `__Host-` cookie with root path, and refresh uses a `__Secure-` cookie scoped to `/api/auth/refresh`. Unsafe handlers verify the configured origin and bind the `X-CSRF-Token` to the current access cookie when authenticated. T22 owns credential submission, token storage, access-cookie replacement at refresh, session-bound CSRF delivery and refresh protection, and logout. Account mutations must require a validated session in addition to the origin and CSRF checks. See the [proxy architecture and deployment gates](../../docs/architecture.md#same-origin-browser-integration).
+
+## Nearby discovery
+
+For populated results, initialize the [isolated Cairo demo catalogue](../api/README.md#initialize-a-separate-demo-environment) and point `CAFE_FINDER_API_ORIGIN` at that FastAPI process. Open the home page and choose **Explore cafes**. The initial search covers 3 km around Zamalek. Choose another district or radius, request device location explicitly, or pan the map and select **Search this area**. Moving the map alone makes no catalogue request. Nearby uses the database distance order and server-provided next offset, eight cafes per page. Pin numbers correspond to the rows on the current page.
+
+Leaflet draws the search circle and markers. Street tiles come directly from OpenStreetMap. Tile requests reveal the displayed area and the browser IP to the tile service. Zoom in or use the list to distinguish close markers. Attribution stays visible on the map and in list mode. Verify production tile capacity and the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) before deployment. No Google requests are involved. Fictional records carry a visible label. The phone sheet expands to a full list with a button, and the list remains usable during a map outage.
+
+T19 and T20 local acceptance and remote workflow verification are tracked separately. The T19 Web workflow stopped before checkout on all three attempts. The Web checkout reference omits a character present in the API workflow's verified SHA. T20 preserves both workflows. The [T26 deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates) remain open.
 
 ## Verification
 
