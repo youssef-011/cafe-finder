@@ -31,7 +31,17 @@ The proxy accepts `GET` and `HEAD` for `/api/health`, `/api/me`, `/api/nearby`, 
 
 Responses preserve application status codes, JSON error details, `Retry-After`, `WWW-Authenticate`, and `Allow` as applicable. Responses are `no-store` and no-content responses have no body. Missing configuration and network failures return a sanitized `503`. A backend quota denial stays `429`. The interface asks the user to retry after the indicated wait and keeps rate limits distinct from an outage.
 
-The server defines host-only `HttpOnly`, `Secure`, `SameSite=Lax` cookie settings. Access uses a `__Host-` cookie with root path, and refresh uses a `__Secure-` cookie scoped to `/api/auth/refresh`. Unsafe handlers verify the configured origin and bind the `X-CSRF-Token` to the current access cookie when authenticated. T22 owns credential submission, token storage, access-cookie replacement at refresh, session-bound CSRF delivery and refresh protection, and logout. Account mutations must require a validated session in addition to the origin and CSRF checks. See the [proxy architecture and deployment gates](../../docs/architecture.md#same-origin-browser-integration).
+## Authentication and favorites
+
+Register at `/register` with an email and a 15–128 character password. Registration leads to a separate sign-in. The account and favorites pages verify the current user through `/api/me`. Saving a café or writing a review while signed out returns the visitor to the café after authentication. Return destinations are limited to known internal routes. Favorites are paginated and scoped by FastAPI to the authenticated account.
+
+Same-origin handlers under `/api/auth` send credentials only to fixed upstream paths. Login consumes the JWT pair on the server. Host-only Secure, HttpOnly, SameSite=Lax cookies expire with the upstream tokens. The access cookie covers the site and the refresh cookie covers only `/api/auth/refresh`. Use HTTPS in deployment or a secure loopback context for development. Configure the exact browser origin including its port.
+
+Every unsafe handler checks the configured origin. Same-origin reads supply a CSRF proof bound to the access credential for authenticated writes, or to the refresh credential for refresh and sign-out. Responses use no-store. A session lookup shares in-flight work within a tab, checks the current user before refreshing, and allows one refresh attempt. Web Locks serialize refresh, sign-in and sign-out across supporting tabs. Browsers without Web Locks coordinate session lookup within each tab only. Favorites and review submissions require a server-issued access credential and are never replayed automatically.
+
+Sign-out deletes both local cookies. An issued refresh JWT can still be used until expiry by a party that already holds it. Rotation, revocation, distributed abuse protection and production Redis reliability remain [deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates).
+
+For the live browser test, run an isolated seeded FastAPI instance at 127.0.0.1:8322 with fresh JWT and Redis rate-limit secrets. After the production build, run `npm exec -- playwright test --config playwright.live.config.ts` from apps/web. It creates a unique demo account and exercises the real proxy, cookies, favorites, refresh and logout. Temporary screenshots are written to the system temp directory.
 
 ## Nearby discovery
 
@@ -41,7 +51,7 @@ Leaflet draws the search circle and markers. Street tiles come directly from Ope
 
 ## Cafe details and reviews
 
-Choose **View details** on a nearby row or open `/cafes/{uuid}`. The public detail and reviews handlers accept a cafe UUID and call the local catalogue. Reviews retain the API order and page in groups of ten. The community average covers every review for the cafe. Catalogue rating and price remain unknown when absent. Seeded review comments include their fictional provenance. Account workflows belong to T22.
+Choose **View details** on a nearby row or open `/cafes/{uuid}`. The public detail and reviews handlers accept a cafe UUID and call the local catalogue. Reviews retain the API order and page in groups of ten. The community average covers every review for the cafe. Catalogue rating and price remain unknown when absent. Seeded review comments include their fictional provenance.
 
 T19 and T20 passed both workflows on correction commit `4a26058`. The [T26 deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates) remain open.
 

@@ -1,3 +1,4 @@
+import { AccountNav } from "../features/account/account";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -17,7 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <header className="wrap masthead">
           <Link href="/" className="wordmark">Cafe Finder</Link>
           <nav aria-label="Main navigation">
-            <Link href="/#guide">Guide coverage</Link>
+            <AccountNav /><Link href="/#guide">Guide coverage</Link>
           </nav>
         </header>
         <main id="main-content" className="wrap grow" tabIndex={-1}>

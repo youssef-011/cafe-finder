@@ -1,0 +1,13 @@
+.account-form,.personal { max-width: 42rem; padding-block: clamp(2.5rem,8vw,6rem); margin-inline:auto; }
+.account-form { max-width: 29rem; }
+.account-form h1,.personal h1 { margin-bottom:1rem; }
+.account-form form,.cafe-actions form { display:grid; gap:.7rem; margin-block:1.8rem .5rem; }
+.account-form label,.cafe-actions form > label { display:grid; gap:.4rem; }
+.password-field { display:flex; gap:.6rem; align-items:center; }
+.password-field input { min-width:0; flex:1; }
+.password-field button { font-size:.875rem; min-height:44px; text-decoration:underline; cursor:pointer; }
+.personal li { display:flex; justify-content:space-between; gap:1rem; align-items:center; padding-block:1rem; border-bottom:1px solid var(--color-sand); }
+.personal > .button,.personal > a,.cafe-actions .button { margin:.75rem .75rem .25rem 0; }
+.masthead nav { display:flex; gap:1rem; flex-wrap:wrap; }
+.cafe-actions form { max-width:32rem; }
+.cafe-actions fieldset label { display:inline-flex; align-items:center; min-height:44px; padding-inline:.5rem; }

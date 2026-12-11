@@ -1,5 +1,6 @@
 "use client";
 
+import { CafeActions } from "../account/account";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { readCafe } from "../../api/nearby";
@@ -62,6 +63,7 @@ export function Detail({ id }: { id: string }) {
       return <>
         <header>{cafe.tags.includes("synthetic-demo") && <p className="fiction-label">Fictional demo café</p>}
           <h1><bdi>{cafe.name}</bdi></h1><p><bdi>{cafe.address}</bdi></p>
+          <CafeActions id={id} />
         </header>
         <div className="detail-columns"><section aria-label="Catalogue information"><h2>At a glance</h2>
           <dl><dt>Catalogue rating</dt><dd>{cafe.rating === null ? "Not listed" : cafe.rating + " / 5"}</dd>
