@@ -7,6 +7,11 @@
 .password-field input { min-width:0; flex:1; }
 .password-field button { font-size:.875rem; min-height:44px; text-decoration:underline; cursor:pointer; }
 .personal li { display:flex; justify-content:space-between; gap:1rem; align-items:center; padding-block:1rem; border-bottom:1px solid var(--color-sand); }
+.personal li > div { min-inline-size:0; overflow-wrap:anywhere; }
+.personal li > button { flex:none; }
+@media (max-width: 30rem) {
+  .personal li { flex-direction:column; align-items:flex-start; }
+}
 .personal > .button,.personal > a,.cafe-actions .button { margin:.75rem .75rem .25rem 0; }
 .masthead nav { display:flex; gap:1rem; flex-wrap:wrap; }
 .cafe-actions form { max-width:32rem; }

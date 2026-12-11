@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { feedback, returnPath, session, write } from "../../api/account";
 import { readProfile } from "../../api/contracts";
 import type { Place } from "../../api/nearby";
@@ -20,6 +20,8 @@ export function AccountNav() {
 
 export function AuthForm({ register, destination }: { register: boolean; destination: string }) {
   const [visible, show] = useState(false);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const [passwordError, setPasswordError] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const target = returnPath(destination);
@@ -30,7 +32,10 @@ export function AuthForm({ register, destination }: { register: boolean; destina
     const email = String(values.get("email"));
     const password = String(values.get("password"));
     if (Array.from(password).length > 128 || (register && Array.from(password).length < 15)) {
-      setMessage("Use " + (register ? "15 to 128" : "at most 128") + " characters for your password."); return;
+      setMessage("");
+      setPasswordError("Use " + (register ? "15 to 128" : "at most 128") + " characters for your password.");
+      passwordInput.current?.focus();
+      return;
     }
     setBusy(true); setMessage("");
     try {
@@ -49,10 +54,13 @@ export function AuthForm({ register, destination }: { register: boolean; destina
     <form onSubmit={submit}>
       <label>Email address<input className="field" type="email" name="email" autoComplete="email" required /></label>
       <label htmlFor="password">Password</label>
-      <div className="password-field"><input id="password" className="field" name="password" type={visible ? "text" : "password"}
-        autoComplete={register ? "new-password" : "current-password"} required aria-describedby={register ? "password-hint" : undefined} />
+      <div className="password-field"><input ref={passwordInput} id="password" className="field" name="password" type={visible ? "text" : "password"}
+        autoComplete={register ? "new-password" : "current-password"} required aria-invalid={passwordError ? true : undefined}
+        aria-describedby={passwordError ? "password-error" : register ? "password-hint" : undefined}
+        onChange={() => { if (passwordError) setPasswordError(""); }} />
         <button type="button" aria-pressed={visible} onClick={() => show(!visible)}>{visible ? "Hide" : "Show"} password</button></div>
-      {register && <small id="password-hint">Use 15 to 128 characters.</small>}
+      {passwordError ? <small id="password-error" role="alert">{passwordError}</small> :
+        register && <small id="password-hint">Use 15 to 128 characters.</small>}
       <button className="button button-primary" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       <p role="status">{message}</p>
     </form>

@@ -12,7 +12,11 @@ test("registration validates password, supports keyboard visibility and handles 
   const submit=page.getByRole("button",{name:"Create account"});
   await submit.click();
   await expect(page.getByText("Use 15 to 128 characters for your password.")).toBeVisible();
+  await expect(password).toBeFocused();
+  await expect(password).toHaveAttribute("aria-invalid","true");
+  await expect(password).toHaveAccessibleDescription("Use 15 to 128 characters for your password.");
   await password.fill("long enough for the test");
+  await expect(password).toHaveAccessibleDescription("Use 15 to 128 characters.");
   await page.route("**/api/auth/register",r=>r.fulfill({status:409,json:{}}));
   await submit.click();
   await expect(page.getByText(/already exists/)).toBeVisible();
