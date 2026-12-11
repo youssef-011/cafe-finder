@@ -34,7 +34,7 @@ One task = one prompt = one commit. Do them in order.
 - [x] T22 Auth screens + favorites
 - [x] T23 Motion pass (page transitions, list stagger, sheet spring), reduced-motion safe
 - [x] T24 `$impeccable audit` + fixes at 360px, 768px, 1280px
-- [ ] T25 `$impeccable polish`, Lighthouse pass, SEO + OG image
+- [x] T25 `$impeccable polish`, Lighthouse, SEO + OG image; catalogue search, filters and pagination; owned-review discovery, editing and confirmed deletion. Final visual review approved. Home mobile Lighthouse median 89 accepted against the target of 90 ([measurements](docs/frontend-readiness.md#t25-mobile-performance-review)).
 
 ## Phase 4 — Ship
 - [ ] T26 Deploy API (Render/Railway/Fly) + web (Vercel), env wiring

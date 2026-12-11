@@ -31,3 +31,26 @@ Verification surfaced two test-harness issues after reproducing the favorites de
 - **Functionality gaps.** The backend supports catalogue search by prefix or tag, price and rating filters, and owner-only review updates and deletion. These have no frontend workflow. Public reviews omit author identity, so cross-device ownership needs an explicit contract before offering management controls. These are product decisions outside the breakpoint audit.
 - **Map evidence.** The seeded browser check deliberately blocks street tiles. Markers, results, the unavailable-map message and linked OpenStreetMap attribution remain available. The three temporary screenshots document this fallback. They do not verify production tile availability, partial tile recovery or physical touch gestures.
 - **Next phase.** Review brand mark, navigation, footer, catalogue hierarchy, control styling, dense markers and mobile consistency in T25. Keep future search functionality distinct from styling existing controls. Live Google enrichment remains disabled and the [T26 deployment gates](architecture.md#mandatory-t26-pre-deployment-gates) remain open.
+
+T25 follow-up: the [web catalogue and review workflows](../apps/web/README.md#catalogue-search-and-reviews) now address the search and ownership gaps recorded in this T24 snapshot. The final human review approved the visual design, catalogue search, filters, pagination and owned-review management.
+
+### T25 mobile performance review
+
+Three sequential cold mobile Lighthouse runs used the same production build, local Chrome, and isolated seeded API for both routes. Home scored 89, 88, and 92 (median 89). The seeded café detail page scored 91, 91, and 94 (median 91). The final review accepted the Home median of 89 as an exception to the target of 90. These are local lab measurements.
+
+| Route and metric | Run 1 | Run 2 | Run 3 |
+| --- | ---: | ---: | ---: |
+| Home LCP (ms) | 3469.58 | 3324.29 | 3095.28 |
+| Home TBT (ms) | 150.00 | 210.50 | 140.50 |
+| Detail LCP (ms) | 3158.75 | 3019.13 | 2800.46 |
+| Detail TBT (ms) | 192.85 | 192.00 | 144.31 |
+
+All six runs scored 100 for accessibility, 96 for best practices, and 100 for SEO.
+
+| Median metric | Home | Café detail |
+| --- | ---: | ---: |
+| Largest contentful paint | 3.32 s | 3.02 s |
+| Total blocking time | 150 ms | 192 ms |
+| Cumulative layout shift, rounded | 0.000 | 0.000 |
+
+The hero photograph was the largest paint on Home in every run. The café name was the largest paint on Detail. The shared JavaScript chunk accounted for 564–852 ms of Lighthouse-attributed scripting on Home. That figure includes framework execution and does not isolate React hydration. The two primary font transfers were approximately 18 and 25 kB. This build defers map mounting until discovery approaches the viewport and separates account navigation from review-management code. Home blocking time improved from the previously recorded 470 ms, while median largest paint was slower than the previous single 2.2 s result. The measurements do not establish which individual change caused either difference.

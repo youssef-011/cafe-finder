@@ -6,6 +6,25 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
 });
 
+test("a keyboard user can select either café at identical coordinates", async ({ page }) => {
+  await page.route("**/api/nearby?**", route => route.fulfill({ json: {
+    items: [cafe, { ...cafe, id: "two", name: "Second fictional café" }], next_offset: null,
+  } }));
+  await page.goto("/#nearby");
+  const cluster = page.getByRole("button", { name: "Choose from 2 nearby cafés" });
+  await cluster.focus();
+  await page.keyboard.press("Enter");
+  const chooser = page.getByRole("dialog");
+  await expect(chooser).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(cluster).toBeFocused();
+  await cluster.press("Space");
+  await chooser.getByRole("button", { name: /Second fictional café/ }).click();
+  await expect(chooser).not.toBeVisible();
+  await expect(page.locator(".cafe-row").nth(1)).toHaveAttribute("aria-pressed","true");
+  await expect(cluster).toHaveAttribute("aria-pressed","true");
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test("nearby motion, keyboard control and route navigation with " + reducedMotion, async ({ page }) => {
     const enabled = reducedMotion === "no-preference";

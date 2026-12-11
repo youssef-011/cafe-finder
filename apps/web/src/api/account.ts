@@ -1,5 +1,7 @@
 import { cafeId } from "./detail.ts";
 
+export function signIn(path: string) { window.location.replace("/signin?returnTo=" + encodeURIComponent(path)); }
+
 export function returnPath(value: string | null) {
   if (value === "/" || value === "/account" || value === "/favorites" || value === "/#nearby") return value;
   if (value?.startsWith("/cafes/") && cafeId.test(value.slice(7).replace(/#review$/u, ""))) return value;

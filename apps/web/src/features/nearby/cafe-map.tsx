@@ -14,6 +14,10 @@ export default function CafeMap({ origin, radius, items, selected, onSelect, onS
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markers = useRef(new Map<string, L.Marker>());
+  const [zoom, setZoom] = useState(0);
+  const [choices, setChoices] = useState<Place[]>([]);
+  const chooser = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [center, setCenter] = useState<Point | null>(null);
   const [tileError, setTileError] = useState(false);
   useEffect(() => {
@@ -24,6 +28,7 @@ export default function CafeMap({ origin, radius, items, selected, onSelect, onS
       zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate, inertia: animate,
     });
     map.current = view;
+    view.on("zoomend", () => setZoom(view.getZoom()));
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 })
       .on("tileerror", () => setTileError(true))
       .on("tileload", () => setTileError(false)).addTo(view);
@@ -50,37 +55,64 @@ export default function CafeMap({ origin, radius, items, selected, onSelect, onS
     if (!view) return;
     const layer = L.layerGroup().addTo(view);
     const pins = markers.current;
-    items.forEach((place, i) => {
+    // Anchor each group at its first (nearest) result. Separate anchors never overlap.
+    const groups: { point: L.Point; places: Place[]; first: number }[] = [];
+    items.forEach((place, index) => {
+      const point = view.project([place.latitude, place.longitude], view.getZoom());
+      const group = groups.find(g => Math.abs(g.point.x - point.x) < 46 && Math.abs(g.point.y - point.y) < 46);
+      if (group) group.places.push(place);
+      else groups.push({ point, places: [place], first: index });
+    });
+    for (const { places, first } of groups) {
+      const place = places[0];
+      const grouped = places.length > 1;
+      const label = grouped ? `Choose from ${places.length} nearby cafés` : "Select " + place.name + ", marker " + (first + 1);
       const marker = L.marker([place.latitude, place.longitude], {
-        title: place.name, alt: place.name,
-        icon: L.divIcon({ className: "cafe-pin", html: String(i + 1), iconSize: [44, 44], iconAnchor: [22, 22] }),
-      }).on("click", () => onSelect(place.id)).addTo(layer);
+        title: label, alt: label,
+        icon: L.divIcon({ className: grouped ? "cafe-pin cafe-cluster" : "cafe-pin",
+          html: grouped ? String(places.length) : String(first + 1), iconSize: [44, 44], iconAnchor: [22, 22] }),
+      }).addTo(layer);
       const button = marker.getElement();
-      button?.setAttribute("aria-label", "Select " + place.name);
+      const activate = () => {
+        if (!grouped) { onSelect(place.id); return; }
+        opener.current = button ?? null;
+        setChoices(places);
+        chooser.current?.showModal();
+      };
+      marker.on("click", activate);
+      button?.setAttribute("aria-label", label);
+      if (grouped) button?.setAttribute("aria-haspopup", "dialog");
       button?.addEventListener("keydown", event => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           event.stopPropagation();
-          onSelect(place.id);
+          activate();
         }
       });
-      pins.set(place.id, marker);
-    });
+      for (const member of places) pins.set(member.id, marker);
+    }
     return () => { pins.clear(); layer.remove(); };
-  }, [items, onSelect]);
+  }, [items, onSelect, zoom]);
 
   useEffect(() => {
-    markers.current.forEach((pin, id) => {
-      const active = selected === id;
+    const selection = selected ? markers.current.get(selected) : undefined;
+    new Set(markers.current.values()).forEach(pin => {
+      const active = selection === pin;
       pin.getElement()?.setAttribute("aria-pressed", String(active));
       pin.setZIndexOffset(active ? 1000 : 0);
       if (active) map.current?.panInside(pin.getLatLng(), { padding: [36, 36], animate: false });
     });
-  }, [selected, items]);
+  }, [selected, items, zoom]);
 
   const moved = center && (Math.abs(center.lat - origin.lat) + Math.abs(center.lng - origin.lng) > 0.0001);
   return <div className="map-pane">
     <div ref={host} className="map-canvas" role="region" aria-label="Cafe map, use arrow keys to pan" />
+    <dialog className="cluster-chooser" ref={chooser} aria-labelledby="cluster-heading" onClose={() => opener.current?.focus({ preventScroll: true })}>
+      <header><h3 id="cluster-heading">Cafés at this spot</h3><button type="button" onClick={() => chooser.current?.close()}>Close</button></header>
+      <ul>{choices.map(place => <li key={place.id}><button type="button" onClick={() => {
+        chooser.current?.close(); onSelect(place.id);
+      }}><bdi>{place.name}</bdi><small>{place.tags.includes("synthetic-demo") && "Fictional demo café · "}<bdi>{place.address}</bdi></small></button></li>)}</ul>
+    </dialog>
     {moved && <button className="button button-secondary map-search" onClick={() => onSearch(center)}>Search this area</button>}
     {tileError && <p className="map-feedback" role="status">Street map unavailable. Use the nearby list.</p>}
     <a className="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>

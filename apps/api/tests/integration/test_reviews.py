@@ -215,6 +215,14 @@ async def test_review_ownership_and_cafe_scope(
     assert created.status_code == 201
     review = created.json()
     url = f"{path}/{review['id']}"
+    mine = review_path(cafes[0]) + "/mine"
+    assert (await client.get(mine)).status_code == 401
+    absent = await client.get(mine, headers=owners[1])
+    assert absent.status_code == 404
+    assert absent.headers["cache-control"] == "private, no-store"
+    owned = await client.get(mine, headers=owners[0])
+    assert owned.json() == review
+    assert owned.headers["cache-control"] == "private, no-store"
     other_cafe = f"{review_path(cafes[1])}/{review['id']}"
     for target, headers in ((url, owners[1]), (other_cafe, owners[0])):
         assert (

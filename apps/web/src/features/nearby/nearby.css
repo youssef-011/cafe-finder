@@ -59,3 +59,30 @@
   .result-sheet[data-view=list] { animation: sheet-expand var(--motion-sheet) ease-out; }
   .result-sheet[data-view=map] { animation: sheet-return var(--motion-sheet) ease-out; }
 }
+
+.nearby-title { margin-block-end:1.25rem; }
+.area-controls,.scope-line { background:var(--color-surface); padding:.9rem 1rem; margin:0; }
+.area-controls { align-items:end; border-block-start:2px solid var(--color-primary); gap:.75rem; }
+.scope-line { gap:.5rem 1.5rem; justify-content:flex-start; padding-block:.25rem; margin-bottom:1rem; border-block:1px solid var(--color-sand); }
+.result-sheet h3 { line-height:1.15; margin-bottom:.4rem; }
+.row-index { font-weight:700; color:var(--color-primary); }
+.distance { color:var(--color-primary); font-weight:700; white-space:nowrap; }
+.cafe-row:hover { background:var(--color-canvas); }
+.map-canvas .cafe-pin:hover,.map-canvas .cafe-pin:focus-visible { background:var(--color-primary-hover); outline:3px solid var(--color-focus); }
+.map-canvas .cafe-cluster { border:5px double var(--color-surface); font-size:1.1rem; }
+.cluster-chooser { position:fixed; inset:0; margin:auto; padding:1rem; width:min(26rem,calc(100% - 2rem)); max-height:75dvh; overflow:auto; border:1px solid var(--color-primary); color:var(--color-ink); background:var(--color-surface); }
+.cluster-chooser::backdrop { background:rgb(36 35 31 / 40%); }
+.cluster-chooser header { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; }
+.cluster-chooser li button { display:block; width:100%; min-height:44px; padding:.75rem .25rem; text-align:start; border-top:1px solid var(--color-sand); cursor:pointer; overflow-wrap:anywhere; }
+.cluster-chooser li button:hover { background:var(--color-canvas); }
+.cluster-chooser small { display:block; color:var(--color-muted-ink); }
+@media(min-width:48rem) and (max-width:62rem) {
+  .discovery { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .result-sheet { padding:1rem; }
+}
+@media(min-width:64rem) {
+  .nearby { display:grid; grid-template-columns:auto 1fr; }
+  .nearby > * { grid-column:1/-1; }
+  .nearby .area-controls { grid-column:1; margin-bottom:1rem; border-bottom:1px solid var(--color-sand); }
+  .nearby .scope-line { grid-column:2; justify-content:flex-end; border-top:2px solid var(--color-primary); }
+}

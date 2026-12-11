@@ -1,7 +1,7 @@
 import { Nearby } from "../features/nearby/nearby";
 import Image from "next/image";
 import editorialCafe from "./editorial-cafe.webp";
-import { ServiceStatus } from "../features/guide/service-status";
+
 
 export default function Home() {
   return (
@@ -35,7 +35,7 @@ export default function Home() {
             <br /><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
           </p>
         </div>
-        <ServiceStatus />
+
       </section>
     </>
   );

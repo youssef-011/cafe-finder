@@ -76,3 +76,15 @@ Nearby results enter in reading order at 20 ms intervals, capped at a 100 ms del
 On phones the list settles over 280 ms when a reader switches between map and full list.
 The toggle retains keyboard focus. All three effects use CSS and respect the system
 reduced-motion preference. Links and controls work immediately in either mode.
+
+## T25 visual review
+
+Markers within a 46 CSS pixel square around an existing marker share one control at the current zoom. Its count opens a native modal listing every member in nearby order. Enter, Space and pointer activation work, Escape dismisses the chooser, and selecting a café highlights its row and its group. Identical coordinates remain selectable at maximum zoom. The map uses the existing unmodified OpenStreetMap raster tiles and linked attribution. The review composer uses a native 1–5 radio group. Cancel discards only the local draft and returns focus to Write a review.
+
+The technical status control is available at `/status`. The homepage and public detail pages are indexable. Authentication, account, favorites and diagnostics request no indexing. The file-based Open Graph image is 1200 × 630. Configure the public web origin before deployment and verify the generated image URL there. No canonical production URL has been assigned.
+
+### Catalogue search and reviews
+
+Open `/search` or follow Search in the masthead. Supply a case-insensitive café name prefix (2–100 characters), an exact tag, or both. Optional price level and minimum rating apply to the catalogue. Sort by name ascending or catalogue rating descending. The form starts a new search with eight results per page. Query parameters preserve applied filters, order and offset when sharing, reloading or navigating back. The public same-origin handler calls only `GET /cafes/search`. Nearby discovery keeps its independent distance order.
+
+Café details retrieve the signed-in reader's review through `GET /api/auth/review?id={cafe_id}`. The private handler forwards a Bearer credential to the fixed FastAPI owner lookup. An owner can replace the rating and comment or confirm deletion. Other readers see public review content without account identifiers. Successful mutations refresh the public thread, aggregate and private ownership state. Mutations require the configured exact origin and a session-bound CSRF proof.

@@ -6,7 +6,10 @@ import { permitsWrite, readAccess } from "./session.ts";
 
 import { cafeId, readDetail, readReviews } from "../api/detail.ts";
 
+import { readSearchPage, validSearch } from "../api/search.ts";
+
 const routes = {
+  search: { path: "/cafes/search", read: readSearchPage, requiresSession: false },
   detail: { path: "/cafes", read: readDetail, requiresSession: false },
   reviews: { path: "/cafes", read: readReviews, requiresSession: false },
   nearby: { path: "/cafes/nearby", read: readNearby, requiresSession: false },
@@ -38,7 +41,7 @@ function reply(head: boolean, status: number, payload: object | null, headers = 
 
 export async function proxyRequest(resource: string, request: Request, options: ProxyOptions): Promise<Response> {
   const head = request.method === "HEAD";
-  if (resource !== "health" && resource !== "me" && resource !== "nearby" && resource !== "detail" && resource !== "reviews") {
+  if (resource !== "search" && resource !== "health" && resource !== "me" && resource !== "nearby" && resource !== "detail" && resource !== "reviews") {
     return reply(head, 404, { detail: "API route not found." });
   }
 
@@ -67,6 +70,8 @@ export async function proxyRequest(resource: string, request: Request, options: 
         if (!valid || !/^\d+$/u.test(value) || query.getAll(key).length !== 1) return reply(head, 422, { detail: "Invalid pagination." });
       }
     } else if (query.size) return reply(head, 422, { detail: "Unexpected detail parameters." });
+  } else if (resource === "search") {
+    if (!validSearch(query)) return reply(head, 422, { detail: "Provide a valid name prefix or exact tag and supported filters." });
   } else if (resource === "nearby" ? !validNearbyQuery(query) : query.size > 0) return reply(head, 422, { detail: "Invalid query parameters." });
   if (route.requiresSession && !access) {
     const headers = responseHeaders();

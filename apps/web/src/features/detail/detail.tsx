@@ -1,6 +1,6 @@
 "use client";
 
-import { CafeActions } from "../account/account";
+import { CafeActions } from "../account/cafe-actions";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { readCafe } from "../../api/nearby";
@@ -56,6 +56,7 @@ function Reviews({ id }: { id: string }) {
 }
 
 export function Detail({ id }: { id: string }) {
+  const [revision, refresh] = useState(0);
   return <article className="cafe-detail">
     <Link href="/#nearby">← Explore nearby</Link>
     <Resource url={"/api/detail?id=" + id} read={readCafe}>{cafe => {
@@ -63,14 +64,14 @@ export function Detail({ id }: { id: string }) {
       return <>
         <header>{cafe.tags.includes("synthetic-demo") && <p className="fiction-label">Fictional demo café</p>}
           <h1><bdi>{cafe.name}</bdi></h1><p><bdi>{cafe.address}</bdi></p>
-          <CafeActions id={id} />
+          <CafeActions id={id} onReviewChange={() => refresh(v => v + 1)} />
         </header>
         <div className="detail-columns"><section aria-label="Catalogue information"><h2>At a glance</h2>
           <dl><dt>Catalogue rating</dt><dd>{cafe.rating === null ? "Not listed" : cafe.rating + " / 5"}</dd>
           <dt>Price level</dt><dd>{cafe.price_level === null ? "Not listed" : cafe.price_level + " / 4"}</dd>
           <dt>Amenities & tags</dt><dd>{amenities.join(" · ") || "Not listed"}</dd></dl>
           {cafe.tags.includes("openstreetmap") && <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>}
-        </section><Reviews id={id} /></div>
+        </section><Reviews key={revision} id={id} /></div>
       </>;
     }}</Resource>
   </article>;

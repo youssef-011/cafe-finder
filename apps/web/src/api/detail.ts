@@ -16,11 +16,17 @@ export function readReviews(value: unknown) {
     !(next === null || (typeof next === "number" && Number.isInteger(next) && next > 0 && next <= 10000))) return null;
   const items = [];
   for (const item of value.items) {
-    if (!isRecord(item)) return null;
-    const { id, rating, comment, created_at } = item;
-    if (typeof id !== "string" || typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5 ||
-      !(comment === null || typeof comment === "string") || typeof created_at !== "string" || !Number.isFinite(Date.parse(created_at))) return null;
-    items.push({ id, rating, comment, created_at });
+    const review = readReview(item);
+    if (!review) return null;
+    items.push(review);
   }
   return { items, next_offset: next, review_rating: { count, average } };
+}
+
+export function readReview(item: unknown) {
+  if (!isRecord(item)) return null;
+  const { id, rating, comment, created_at } = item;
+  if (typeof id !== "string" || typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5 ||
+    !(comment === null || typeof comment === "string") || typeof created_at !== "string" || !Number.isFinite(Date.parse(created_at))) return null;
+  return { id, rating, comment, created_at };
 }

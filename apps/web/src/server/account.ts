@@ -1,7 +1,7 @@
 import "server-only";
 import { isRecord } from "../api/contracts.ts";
 import { readCafe } from "../api/nearby.ts";
-import { cafeId } from "../api/detail.ts";
+import { cafeId, readReview } from "../api/detail.ts";
 import { readOrigin } from "./config.ts";
 import { csrfFor, permitsWrite, readAccess, sessionCookieOptions } from "./session.ts";
 
@@ -66,11 +66,19 @@ export async function accountRequest(request: Request, action: string, upstream 
     } else {
       if (!cafeId.test(id)) return fail(422);
       if (action === "favorites" && ["PUT","DELETE"].includes(method)) path = "/favorites/" + id;
-      else if (action === "review" && method === "POST") {
-        const input = await request.json().catch(() => null);
-        if (!isRecord(input)) return fail(422);
-        body = { rating: input.rating, comment: input.comment };
+      else if (action === "review" && ["GET","POST","PUT","DELETE"].includes(method)) {
         path = "/cafes/" + id + "/reviews";
+        if (method === "GET") path += "/mine";
+        if (method === "PUT" || method === "DELETE") {
+          const reviewId = query.get("reviewId") ?? "";
+          if (!cafeId.test(reviewId)) return fail(422);
+          path += "/" + reviewId;
+        }
+        if (method === "POST" || method === "PUT") {
+          const input = await request.json().catch(() => null);
+          if (!isRecord(input)) return fail(422);
+          body = { rating: input.rating, comment: input.comment };
+        }
       } else return fail(405);
     }
   } else return fail(404);
@@ -87,6 +95,10 @@ export async function accountRequest(request: Request, action: string, upstream 
     if (action === "register" || method !== "GET" && (action === "favorites" || action === "review")) return json({ success: true }, res.status === 201 ? 201 : 200);
     const data: unknown = await res.json();
     if (!isRecord(data)) return fail(503);
+    if (action === "review") {
+      const review = readReview(data);
+      return review ? json(review) : fail(503);
+    }
     if (action === "favorites") {
       if (!Array.isArray(data.items) || !(data.next_offset === null || Number.isSafeInteger(data.next_offset))) return fail(503);
       const items = data.items.map(row => isRecord(row) ? readCafe(row.cafe) : null);

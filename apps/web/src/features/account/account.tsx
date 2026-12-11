@@ -2,22 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { feedback, returnPath, session, write } from "../../api/account";
+import { feedback, signIn, returnPath, session, write } from "../../api/account";
 import { readProfile } from "../../api/contracts";
 import type { Place } from "../../api/nearby";
 import "./account.css";
 
 const offline = "Could not reach the service. Check your connection and try again.";
-export function AccountNav() {
-  const [name, setName] = useState("Account");
-  useEffect(() => {
-    let active = true;
-    session().then(res => { if (active) setName(res.ok ? "Your account" : res.status === 401 ? "Sign in" : "Account"); }).catch(() => {});
-    return () => { active = false; };
-  }, []);
-  return <><Link href="/favorites">Favorites</Link><Link href={name === "Sign in" ? "/signin" : "/account"}>{name}</Link></>;
-}
-
 export function AuthForm({ register, destination }: { register: boolean; destination: string }) {
   const [visible, show] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
@@ -68,7 +58,7 @@ export function AuthForm({ register, destination }: { register: boolean; destina
   </section>;
 }
 
-function signIn(path: string) { window.location.replace("/signin?returnTo=" + encodeURIComponent(path)); }
+
 
 export function PersonalPage({ favorites }: { favorites: boolean }) {
   const [email, setEmail] = useState("");
@@ -117,43 +107,15 @@ export function PersonalPage({ favorites }: { favorites: boolean }) {
   return <section className="personal"><h1>{favorites ? "Your favorites" : "Your account"}</h1>
     {pending ? <p role="status">Loading…</p> : error ? <><p role="alert">{error}</p><button className="button button-secondary" onClick={() => refresh(offset)}>Try again</button></> :
       email && (favorites ? <>
-        {!items.length && <p>You haven’t saved any cafés here yet. <Link href="/#nearby">Explore nearby</Link></p>}
+        {!items.length && <p>You haven’t saved any cafés here yet. <Link className="button button-primary empty-action" href="/#nearby">Explore nearby</Link></p>}
         <ul>{items.map(c => <li key={c.id}><div><Link href={"/cafes/" + c.id}><bdi>{c.name}</bdi></Link>
           <p><bdi>{c.address}</bdi></p>{c.tags.includes("synthetic-demo") && <small>Fictional demo café</small>}</div>
           <button className="button button-secondary" disabled={busy} onClick={() => mutate(c.id)}>Remove</button></li>)}</ul>
         {offset > 0 && <button className="button" onClick={() => refresh(Math.max(0, offset - 10))}>Previous</button>}
         {next !== null && <button className="button" onClick={() => refresh(next)}>Next</button>}
         {items.some(c => c.tags.includes("openstreetmap")) && <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>}
-      </> : <><p>Signed in as <bdi>{email}</bdi></p><Link href="/favorites">View favorites</Link>
+      </> : <><div className="account-identity"><small>Signed in as</small><p><bdi>{email}</bdi></p></div><Link className="button button-primary" href="/favorites">View favorites</Link>
         </>)}
     {!favorites && !pending && <button className="button button-secondary" disabled={busy} onClick={() => mutate()}>Sign out</button>}
   </section>;
-}
-
-export function CafeActions({ id }: { id: string }) {
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [compose, setCompose] = useState(false);
-  async function act(action: "save" | "compose" | "submit", data?: FormData) {
-    setBusy(true); setMessage("");
-    try {
-      const profile = await session();
-      if (profile.status === 401) { signIn("/cafes/" + id + (action === "save" ? "" : "#review")); return; }
-      if (!profile.ok) { setMessage(feedback(profile)); return; }
-      if (action === "compose") { setCompose(true); return; }
-      const res = action === "save" ? await write("/api/auth/favorites?id=" + id, "PUT") :
-        await write("/api/auth/review?id=" + id, "POST", { rating: Number(data?.get("rating")), comment: data?.get("comment") || null });
-      if (res.status === 401) { signIn("/cafes/" + id); return; }
-      if (res.ok && action === "submit") { window.location.reload(); return; }
-      setMessage(res.ok ? "Saved to favorites." : res.status === 409 ? "You already reviewed this café." : feedback(res));
-    } catch { setMessage(offline); }
-    finally { setBusy(false); }
-  }
-  return <div className="cafe-actions" id="review"><button className="button button-primary" disabled={busy} onClick={() => act("save")}>Save to favorites</button>
-    <button className="button button-secondary" disabled={busy} onClick={() => act("compose")}>Write a review</button>
-    {compose && <form onSubmit={e => { e.preventDefault(); void act("submit",new FormData(e.currentTarget)); }}>
-      <fieldset><legend>Your rating</legend>{[1,2,3,4,5].map(n => <label key={n}><input type="radio" name="rating" value={n} required /> {n} </label>)}</fieldset>
-      <label>Comment (optional)<textarea className="field" name="comment" maxLength={2000} /></label>
-      <button className="button button-primary" disabled={busy}>Publish review</button></form>}
-    <p role="status">{message}</p></div>;
 }

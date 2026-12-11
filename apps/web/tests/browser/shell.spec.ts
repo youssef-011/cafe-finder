@@ -95,7 +95,7 @@ test("the status control presents rate limiting, unavailability, and recovery", 
     const status = statuses.shift() ?? 500;
     await route.fulfill({ status, headers: status === 429 ? { "retry-after": "7" } : {}, json: { status: "ok" } });
   });
-  await page.goto("/");
+  await page.goto("/status");
   const check = page.getByRole("button", { name: "Check API status" });
   const notice = page.locator(".service").getByRole("status");
   await expect(notice).toContainText("Check whether");

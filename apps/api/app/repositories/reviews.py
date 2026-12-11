@@ -31,6 +31,12 @@ class ReviewRepository:
         )
         return ReviewResponse.model_validate(review) if review is not None else None
 
+    def for_owner(self, cafe_id: UUID, user_id: UUID) -> ReviewResponse | None:
+        review = self.session.scalar(
+            select(Review).where(Review.cafe_id == cafe_id, Review.user_id == user_id)
+        )
+        return ReviewResponse.model_validate(review) if review is not None else None
+
     def replace(
         self, cafe_id: UUID, review_id: UUID, user_id: UUID, data: ReviewWrite
     ) -> ReviewResponse | None:

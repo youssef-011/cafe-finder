@@ -17,7 +17,7 @@ from app.openapi import (
     json_example,
     unavailable,
 )
-from app.routers.auth import get_current_writer
+from app.routers.auth import get_current_user, get_current_writer
 from app.routers.protection import limit_client
 from app.routers.validation import RedactedValidationRoute
 from app.schemas.review import ReviewPage, ReviewPageQuery, ReviewResponse, ReviewWrite
@@ -136,6 +136,34 @@ def list_reviews(
 ) -> ReviewPage:
     with _translate_review_errors():
         return service.list_for_cafe(cafe_id, query)
+
+
+@router.get(
+    "/mine",
+    summary="Read your review",
+    description="Find the signed-in account's review for this cafe. No author data is returned.",
+    responses=WRITE_ERRORS
+    | {
+        200: json_example("Your review.", REVIEW_EXAMPLE),
+        404: error_doc("You have no review for this cafe.", "Review not found."),
+    },
+)
+def get_my_review(
+    cafe_id: CafeId,
+    user: Annotated[UserResponse, Depends(get_current_user)],
+    service: ReviewServiceDep,
+    response: Response,
+) -> ReviewResponse:
+    response.headers["Cache-Control"] = "private, no-store"
+    with _translate_review_errors():
+        try:
+            return service.for_owner(cafe_id, user.id)
+        except ReviewNotFound:
+            raise HTTPException(
+                status_code=404,
+                detail="Review not found.",
+                headers={"Cache-Control": "private, no-store"},
+            ) from None
 
 
 @router.get(

@@ -29,6 +29,7 @@ The local server provides [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http
 | `DELETE /favorites/{cafe_id}` | Bearer access token | `204` unsaved |
 | `GET /cafes/{cafe_id}/reviews` | Public | `200` review page and app-rating aggregate |
 | `POST /cafes/{cafe_id}/reviews` | Bearer access token and review JSON | `201` created review |
+| `GET /cafes/{cafe_id}/reviews/mine` | Access token | `200` caller’s review or `404` if absent. Both responses use `Cache-Control: private, no-store` |
 | `GET /cafes/{cafe_id}/reviews/{review_id}` | Public | `200` review |
 | `PUT /cafes/{cafe_id}/reviews/{review_id}` | Owner's access token and review JSON | `200` updated review |
 | `DELETE /cafes/{cafe_id}/reviews/{review_id}` | Owner's access token | `204` deleted |
@@ -288,6 +289,7 @@ The synchronous handlers run in FastAPI's worker pool. The favorites service own
 | --- | --- | --- |
 | `POST /cafes/{cafe_id}/reviews` | Access token | `201 Created` with the new review, or `409` if the caller already reviewed this cafe |
 | `GET /cafes/{cafe_id}/reviews?limit=20&offset=0` | Public | `200 OK` with a page of reviews and the cafe's app-review aggregate |
+| `GET /cafes/{cafe_id}/reviews/mine` | Access token | `200` caller’s review or `404` if absent. Both responses use `Cache-Control: private, no-store` |
 | `GET /cafes/{cafe_id}/reviews/{review_id}` | Public | `200 OK` with the specified review |
 | `PUT /cafes/{cafe_id}/reviews/{review_id}` | Review owner's access token | `200 OK` with the replacement rating and comment |
 | `DELETE /cafes/{cafe_id}/reviews/{review_id}` | Review owner's access token | `204 No Content` with an empty body |
@@ -346,8 +348,8 @@ Copy the rate-limit settings from the root `.env.example`. Set `CAFE_FINDER_RATE
 | Registration | 5 per minute | Client |
 | Login | 10 per minute | Client |
 | Refresh | 30 per minute | Client |
-| Bearer-authenticated routes, including `/me` and favorites listing | 120 per minute | Client, before verifying the token |
-| Catalogue and review reads | 60 per minute combined | Client |
+| Bearer-authenticated routes, including `/me`, favorites listing and the private review lookup | 120 per minute | Client, before verifying the token |
+| Catalogue and public review reads | 60 per minute combined | Client |
 | Favorites and review writes | 30 per minute combined | Validated user, in addition to the client bearer limit |
 | Live Google enrichment | 10 upstream attempts per minute | Client, in addition to the catalogue quota |
 | Live Google enrichment deployment cap | 300 upstream attempts per hour | All clients and workers |

@@ -8,7 +8,7 @@ test("attribution and seeded results remain accessible across the audit breakpoi
   const sheet = page.getByRole("region", { name: "Nearby cafe list" });
   await expect(sheet.getByRole("listitem").first()).toBeVisible();
   await expect(page.getByText("Street map unavailable. Use the nearby list.")).toBeVisible();
-  for (const width of [360, 768, 1280]) {
+  for (const width of [360, 390, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const credit = page.locator(".map-credit");
@@ -21,7 +21,7 @@ test("attribution and seeded results remain accessible across the audit breakpoi
       return { accessible: link.contains(target), element: target?.tagName, className: target?.getAttribute("class") };
     });
     expect(hit, `Attribution hit target at ${width}px`).toMatchObject({ accessible: true });
-    await page.locator("#nearby").screenshot({ path: join(tmpdir(), `cafe-t24-fallback-${width}.png`), animations: "disabled" });
+    await page.locator("#nearby").screenshot({ path: join(tmpdir(), `cafe-t25-fallback-${width}.png`), animations: "disabled" });
   }
 });
 

@@ -41,6 +41,7 @@ OPERATIONS: dict[Operation, tuple[int, type[BaseModel] | None, set[int]]] = {
     ("delete", "/favorites/{cafe_id}"): (204, None, FAVORITES | {404}),
     ("post", "/cafes/{cafe_id}/reviews"): (201, ReviewResponse, REVIEWS | {401, 409}),
     ("get", "/cafes/{cafe_id}/reviews"): (200, ReviewPage, REVIEWS),
+    ("get", "/cafes/{cafe_id}/reviews/mine"): (200, ReviewResponse, REVIEWS | {401}),
     ("get", "/cafes/{cafe_id}/reviews/{review_id}"): (200, ReviewResponse, REVIEWS),
     ("put", "/cafes/{cafe_id}/reviews/{review_id}"): (
         200,
@@ -50,6 +51,7 @@ OPERATIONS: dict[Operation, tuple[int, type[BaseModel] | None, set[int]]] = {
     ("delete", "/cafes/{cafe_id}/reviews/{review_id}"): (204, None, REVIEWS | {401}),
 }
 PROTECTED = {
+    ("get", "/cafes/{cafe_id}/reviews/mine"),
     ("get", "/me"),
     ("get", "/favorites"),
     ("put", "/favorites/{cafe_id}"),

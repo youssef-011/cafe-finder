@@ -123,9 +123,13 @@ Use Next.js Route Handlers as the browser-facing API boundary. The browser sends
 
 Cookie-backed browser writes need CSRF protection. Require an exact configured web origin for unsafe methods, including login, refresh, and logout, reject a missing or mismatched origin, and use a session-bound CSRF token for authenticated mutations. Do not allow state changes on GET. Treat SameSite as an additional control. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 
-The [web foundation](../apps/web/README.md#same-origin-api) implements the health and profile reads and the shared origin, cookie, and CSRF policy. The browser-facing allowlist has no mutation routes. Configure deployment-specific client address forwarding before verifying per-client quota isolation at T26.
+The [web foundation](../apps/web/README.md#same-origin-api) implements the health and profile reads and the shared origin, cookie, and CSRF policy. The browser-facing allowlist restricts mutations to explicit same-origin account handlers. Configure deployment-specific client address forwarding before verifying per-client quota isolation at T26.
 
 Forward allowlisted data only. Do not pass browser cookies, raw authorization headers, `Host`, hop-by-hop headers, or client-supplied forwarding headers to FastAPI. Obtain client identity from the hosting provider's verified edge metadata and overwrite forwarding headers on the upstream hop. Restrict direct FastAPI access and configure Uvicorn to trust only the actual forwarding hops. Without a verified client-address path, requests can share the proxy's quota. T26 must verify isolation and spoof resistance through the actual deployed topology. [Uvicorn proxy configuration](https://uvicorn.dev/settings/)
+
+### Catalogue and owned-review web integration
+
+The public search handler validates named filters and projects independent catalogue data through the café decoder. Search URLs carry only the query and page. The private review lookup uses the validated token subject and the indexed user/café pair. It shares the session admission policy. A missing match returns 404 and the response omits reviewer identity. Replacement and deletion retain the separate user write quota and owner predicates. The web session boundary refreshes before writes and does not replay a mutation. After a confirmed write the client rereads both ownership and the public aggregate.
 
 ## Mandatory T26 pre-deployment gates
 

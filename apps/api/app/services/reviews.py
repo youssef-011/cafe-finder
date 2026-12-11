@@ -66,6 +66,13 @@ class ReviewService:
                 raise ReviewNotFound
             return review
 
+    def for_owner(self, cafe_id: UUID, user_id: UUID) -> ReviewResponse:
+        with self._transaction() as repository:
+            review = repository.for_owner(cafe_id, user_id)
+            if review is None:
+                raise ReviewNotFound
+            return review
+
     def replace(
         self, cafe_id: UUID, review_id: UUID, user_id: UUID, data: ReviewWrite
     ) -> ReviewResponse:

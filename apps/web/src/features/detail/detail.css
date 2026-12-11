@@ -14,3 +14,19 @@
 .review-thread time { margin-inline-start: 1rem; }
 .review-thread li p { margin-top: .5rem; white-space: pre-wrap; }
 @media (min-width: 48rem) { .detail-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
+
+.cafe-detail header { border-block-start:2px solid var(--color-primary); margin-top:1rem; padding-block:clamp(1.5rem,4vw,3rem); }
+.cafe-detail header > p { font-size:1.1rem; color:var(--color-muted-ink); }
+.cafe-detail header .fiction-label { font-size:var(--text-metadata); color:var(--color-clay-ink); }
+.detail-columns section { min-width:0; }
+.detail-columns dl { display:grid; grid-template-columns:auto minmax(0,1fr); margin-block:1rem; }
+.detail-columns dt,.detail-columns dd { margin:0; padding:.8rem .5rem .8rem 0; border-block-end:1px solid var(--color-sand); }
+.review-summary { color:var(--color-primary); font-weight:650; }
+@media(min-width:64rem) {
+  .cafe-detail header { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:.25rem 3rem; align-items:start; }
+  .cafe-detail header > :not(.cafe-actions) { grid-column:1; }
+  .cafe-detail .cafe-actions { grid-column:2; grid-row:1/span 3; align-self:center; }
+  .detail-columns { gap:clamp(3rem,8vw,7rem); }
+}
+
+.cafe-detail { min-block-size: calc(100svh - 4.5rem); }

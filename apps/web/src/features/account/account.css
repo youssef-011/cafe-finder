@@ -16,3 +16,36 @@
 .masthead nav { display:flex; gap:1rem; flex-wrap:wrap; }
 .cafe-actions form { max-width:32rem; }
 .cafe-actions fieldset label { display:inline-flex; align-items:center; min-height:44px; padding-inline:.5rem; }
+
+.account-form, .personal { margin-block:clamp(2rem,7vw,6rem); padding-block:clamp(1.25rem,3vw,2.5rem); border-block-start:3px solid var(--color-primary); }
+.account-form h1,.personal h1 { font-size:clamp(2.25rem,6vw,4rem); line-height:1.06; letter-spacing:-.04em; }
+.account-form form { gap:.85rem; }
+.account-form label,.cafe-actions legend { font-weight:650; }
+.password-field { background:var(--color-surface); border:1px solid var(--color-control-border); border-radius:var(--radius-control); padding-inline-end:.75rem; }
+.password-field input { border:0; }
+.password-field:focus-within { outline:2px solid var(--color-focus); outline-offset:2px; }
+#password-error { color:var(--color-error-ink); }
+.personal .empty-action { display:flex; width:fit-content; margin-block:1.25rem; }
+.personal li > div > a { font:600 var(--text-row)/1.25 var(--font-display); }
+.personal li p { margin-block:.4rem; color:var(--color-muted-ink); }
+.personal li small { color:var(--color-clay-ink); }
+.account-identity { margin-block:2rem .75rem; padding:1.25rem; border-inline-start:3px solid var(--color-primary); background:var(--color-surface); }
+.account-identity small { color:var(--color-muted-ink); }
+.account-identity p { margin-top:.3rem; }
+.cafe-actions form { margin-block:1rem; padding:clamp(1rem,3vw,1.75rem); border:1px solid var(--color-sand); background:var(--color-surface); }
+.rating-picker { display:flex; gap:.3rem; flex-wrap:wrap; min-width:0; }
+.rating-picker legend { margin-bottom:.4rem; }
+.cafe-actions .rating-picker label { position:relative; padding:0; cursor:pointer; }
+.rating-picker input { position:absolute; width:1px; height:1px; opacity:0; }
+.rating-picker span { display:grid; place-items:center; min-width:44px; height:44px; border:1px solid var(--color-control-border); border-radius:var(--radius-control); }
+.rating-picker input:checked + span { background:var(--color-primary); color:var(--color-surface); font-weight:bold; }
+.rating-picker input:focus-visible + span { outline:2px solid var(--color-focus); outline-offset:2px; }
+.cafe-actions textarea { min-height:6rem; }
+.cafe-actions form .button { margin:0; }
+.cancel-review,.cluster-chooser header button { min-height:44px; text-decoration:underline; cursor:pointer; }
+@media(min-width:64rem) {
+  .account-form { max-width:52rem; display:grid; grid-template-columns:1fr 1.15fr; column-gap:4rem; align-content:start; }
+  .account-form h1,.account-form > p { grid-column:1; }
+  .account-form form { grid-column:2; grid-row:1/span 3; margin:0; }
+  .account-form > a { grid-column:2; margin-top:1rem; }
+}
