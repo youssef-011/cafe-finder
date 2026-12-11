@@ -383,6 +383,53 @@ From the repository root, run `actionlint .github/workflows/api-ci.yml` to valid
 
 ### Isolated integration tests
 
+For backend release verification from Docker Desktop on Windows, use a Linux Python client and disposable Linux services. The [environment comparison](../../docs/architecture.md#t21-windows-and-linux-baseline-comparison) records both the passing internal-network measurements and the Windows published-port failures. The host workflow below remains useful for diagnosing that path.
+
+The following POSIX shell example runs from `apps/api` with Docker and uv available. It uses the tested linux/amd64 Python image, an exported hash-locked dependency set and a private loopback network namespace shared by the three containers. Only application code, migrations, tests and tool configuration enter the client. The database and Redis listen on non-default test ports inside the namespace.
+
+```sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  suffix=$(basename "$tmp")
+  client="cafe-client-$suffix"
+  pg="cafe-pg-$suffix"
+  redis="cafe-redis-$suffix"
+  cleanup() {
+    docker rm -f "$redis" "$pg" "$client" >/dev/null 2>&1 || true
+    rm -f "$tmp/requirements.txt"
+    rmdir "$tmp"
+  }
+  trap cleanup EXIT
+  export POSTGRES_PASSWORD=$(uv run --locked python -c 'import secrets; print(secrets.token_urlsafe(24))')
+  export CAFE_FINDER_TEST_POSTGRES_PASSWORD="$POSTGRES_PASSWORD"
+  uv export --locked --no-emit-project -o "$tmp/requirements.txt" --quiet
+  docker run -d --name "$client" --platform linux/amd64 -w /repo/apps/api \
+    -e CAFE_FINDER_TEST_POSTGRES_PASSWORD -e CAFE_FINDER_TEST_POSTGRES_PORT=5548 \
+    -e CAFE_FINDER_TEST_REDIS_PORT=6382 \
+    python@sha256:1aaa65a85fda306ffb8b910824d4e93bdce61e212c7e87168123ea3073b41a1a sleep infinity
+  docker cp "$tmp/requirements.txt" "$client:/tmp/requirements.txt"
+  docker exec "$client" python -m pip install --require-hashes --only-binary=:all: -r /tmp/requirements.txt
+  for file in app tests migrations alembic.ini pyproject.toml; do
+    docker cp "$file" "$client:/repo/apps/api/"
+  done
+  docker run -d --name "$pg" --network "container:$client" -e POSTGRES_PASSWORD \
+    -e POSTGRES_USER=cafe_finder_test -e POSTGRES_DB=cafe_finder_test -e PGPORT=5548 \
+    postgis/postgis@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6 \
+    -p 5548 -c listen_addresses=127.0.0.1
+  docker run -d --name "$redis" --network "container:$client" \
+    redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
+    redis-server --bind 127.0.0.1 --port 6382
+  for i in $(seq 1 90); do
+    docker exec "$pg" pg_isready -h 127.0.0.1 -p 5548 -U cafe_finder_test && break
+    sleep 1
+  done
+  docker exec "$pg" pg_isready -h 127.0.0.1 -p 5548 -U cafe_finder_test
+  docker exec "$redis" redis-cli -p 6382 ping
+  docker exec "$client" python -m pytest -q
+)
+```
+
 Use disposable services on free loopback ports other than the regular PostgreSQL and Redis defaults. From `apps/api`, the following example uses a POSIX shell and Docker. The password is generated for this test container only.
 
 ```sh

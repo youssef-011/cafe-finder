@@ -4,7 +4,11 @@ import { readHealth, readProblem, readProfile } from "../api/contracts.ts";
 import { readOrigin } from "./config.ts";
 import { permitsWrite, readAccess } from "./session.ts";
 
+import { cafeId, readDetail, readReviews } from "../api/detail.ts";
+
 const routes = {
+  detail: { path: "/cafes", read: readDetail, requiresSession: false },
+  reviews: { path: "/cafes", read: readReviews, requiresSession: false },
   nearby: { path: "/cafes/nearby", read: readNearby, requiresSession: false },
   health: { path: "/health", read: readHealth, requiresSession: false },
   me: { path: "/me", read: readProfile, requiresSession: true },
@@ -34,7 +38,7 @@ function reply(head: boolean, status: number, payload: object | null, headers = 
 
 export async function proxyRequest(resource: string, request: Request, options: ProxyOptions): Promise<Response> {
   const head = request.method === "HEAD";
-  if (resource !== "health" && resource !== "me" && resource !== "nearby") {
+  if (resource !== "health" && resource !== "me" && resource !== "nearby" && resource !== "detail" && resource !== "reviews") {
     return reply(head, 404, { detail: "API route not found." });
   }
 
@@ -49,7 +53,21 @@ export async function proxyRequest(resource: string, request: Request, options: 
     return reply(head, 405, { detail: "Method not allowed." }, headers);
   }
   const query = new URL(request.url).searchParams;
-  if (resource === "nearby" ? !validNearbyQuery(query) : query.size > 0) return reply(head, 422, { detail: "Invalid query parameters." });
+  let path: string = route.path;
+  if (resource === "detail" || resource === "reviews") {
+    const id = query.get("id") ?? "";
+    if (!cafeId.test(id) || query.getAll("id").length !== 1) return reply(head, 422, { detail: "Invalid cafe identifier." });
+    query.delete("id");
+    path = "/cafes/" + id;
+    if (resource === "reviews") {
+      path += "/reviews";
+      for (const [key, value] of query) {
+        const n = Number(value);
+        const valid = key === "limit" ? n >= 1 && n <= 100 : key === "offset" && n >= 0 && n <= 10000;
+        if (!valid || !/^\d+$/u.test(value) || query.getAll(key).length !== 1) return reply(head, 422, { detail: "Invalid pagination." });
+      }
+    } else if (query.size) return reply(head, 422, { detail: "Unexpected detail parameters." });
+  } else if (resource === "nearby" ? !validNearbyQuery(query) : query.size > 0) return reply(head, 422, { detail: "Invalid query parameters." });
   if (route.requiresSession && !access) {
     const headers = responseHeaders();
     headers.set("www-authenticate", "Bearer");
@@ -64,7 +82,7 @@ export async function proxyRequest(resource: string, request: Request, options: 
   if (route.requiresSession && access) headers.set("authorization", `Bearer ${access}`);
 
   try {
-    const target = new URL(route.path, origin);
+    const target = new URL(path, origin);
     target.search = query.toString();
     const upstream = await (options.fetchUpstream ?? fetch)(target, {
       method: "GET",

@@ -1,6 +1,7 @@
 "use client";
 
 import "./nearby.css";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { readNearby, type NearbyPage, type Point } from "../../api/nearby";
@@ -93,6 +94,7 @@ function Results({ origin, radius, label, onSearch }: {
             </span>
             <span className="distance">{place.distance_m < 1000 ? Math.round(place.distance_m) + " m" : (place.distance_m / 1000).toFixed(1) + " km"}</span>
           </button>
+          <Link className="detail-link" href={"/cafes/" + encodeURIComponent(place.id)} aria-label={"View details for " + place.name}>View details →</Link>
         </li>)}</ol>
         <div className="page-actions">
           {offset > 0 && <button className="button button-secondary" disabled={busy} onClick={() => navigate(Math.max(0, offset - 8))}>Previous cafés</button>}

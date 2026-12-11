@@ -27,7 +27,7 @@ Fraunces and Manrope are self-hosted using `next/font/local`. The CSS loads a se
 
 ## Same-origin API
 
-The proxy accepts `GET` and `HEAD` for `/api/health`, `/api/me`, and `/api/nearby`. Requests to `/api/me` require the access cookie. The proxy constructs the corresponding Bearer header on the server. A fixed route table maps requests to FastAPI, with a three-second deadline and no automatic retries. Nearby accepts named latitude (`lat`), longitude (`lng`), radius in meters, and optional limit and offset. Other routes reject query parameters. The proxy refuses redirects and forwards only JSON requests, never browser-supplied identity or forwarding headers.
+The proxy accepts `GET` and `HEAD` for `/api/health`, `/api/me`, `/api/nearby`, `/api/detail`, and `/api/reviews`. Requests to `/api/me` require the access cookie. The proxy constructs the corresponding Bearer header on the server. A fixed route table maps requests to FastAPI, with a three-second deadline and no automatic retries. Nearby accepts named latitude (`lat`), longitude (`lng`), radius in meters, and optional limit and offset. Detail accepts a UUID in `id`. Reviews accepts that UUID and optional bounded `limit` and `offset`. Health and profile reject query parameters. The proxy refuses redirects and forwards only JSON requests, never browser-supplied identity or forwarding headers.
 
 Responses preserve application status codes, JSON error details, `Retry-After`, `WWW-Authenticate`, and `Allow` as applicable. Responses are `no-store` and no-content responses have no body. Missing configuration and network failures return a sanitized `503`. A backend quota denial stays `429`. The interface asks the user to retry after the indicated wait and keeps rate limits distinct from an outage.
 
@@ -39,7 +39,11 @@ For populated results, initialize the [isolated Cairo demo catalogue](../api/REA
 
 Leaflet draws the search circle and markers. Street tiles come directly from OpenStreetMap. Tile requests reveal the displayed area and the browser IP to the tile service. Zoom in or use the list to distinguish close markers. Attribution stays visible on the map and in list mode. Verify production tile capacity and the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) before deployment. No Google requests are involved. Fictional records carry a visible label. The phone sheet expands to a full list with a button, and the list remains usable during a map outage.
 
-T19 and T20 local acceptance and remote workflow verification are tracked separately. The T19 Web workflow stopped before checkout on all three attempts. The Web checkout reference omits a character present in the API workflow's verified SHA. T20 preserves both workflows. The [T26 deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates) remain open.
+## Cafe details and reviews
+
+Choose **View details** on a nearby row or open `/cafes/{uuid}`. The public detail and reviews handlers accept a cafe UUID and call the local catalogue. Reviews retain the API order and page in groups of ten. The community average covers every review for the cafe. Catalogue rating and price remain unknown when absent. Seeded review comments include their fictional provenance. Account workflows belong to T22.
+
+T19 and T20 passed both workflows on correction commit `4a26058`. The [T26 deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates) remain open.
 
 ## Verification
 

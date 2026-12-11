@@ -1,0 +1,16 @@
+.cafe-detail { padding-block: 2rem; overflow-wrap: anywhere; }
+.cafe-detail > a, .detail-link { display: inline-flex; align-items: center; min-height: 44px; }
+.detail-link { margin-inline-start: 2.25rem; }
+.cafe-detail header { padding-block: clamp(2rem, 6vw, 5rem); border-bottom: 1px solid var(--color-control-border); }
+.cafe-detail h1 { font-size: var(--text-display); max-inline-size: 20ch; }
+.cafe-detail header p { margin-block: .75rem; }
+.fiction-label { color: var(--color-clay-ink); font-weight: 650; }
+.detail-columns { display: grid; gap: 2rem; padding-block: 2rem; }
+.detail-columns dt, .review-thread time { color: var(--color-muted-ink); font-size: var(--text-metadata); }
+.detail-columns dt { margin-top: 1rem; }
+.detail-columns dd { margin-bottom: 1rem; }
+.review-summary { margin-block: .75rem 1.5rem; }
+.review-thread li { border-top: 1px solid var(--color-sand); padding-block: 1rem; }
+.review-thread time { margin-inline-start: 1rem; }
+.review-thread li p { margin-top: .5rem; white-space: pre-wrap; }
+@media (min-width: 48rem) { .detail-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
