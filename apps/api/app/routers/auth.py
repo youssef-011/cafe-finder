@@ -19,7 +19,7 @@ from app.openapi import (
 )
 from app.routers.protection import get_rate_limiter, limit_client
 from app.routers.validation import RedactedValidationRoute
-from app.schemas.auth import AccessTokenResponse, RefreshRequest, TokenPairResponse
+from app.schemas.auth import RefreshRequest, TokenPairResponse
 from app.schemas.user import ErrorResponse, UserCredentials, UserResponse
 from app.services.authentication import AuthenticationService, AuthenticationUnavailable
 from app.services.tokens import InvalidAuthentication
@@ -115,13 +115,13 @@ def login(
     "/auth/refresh",
     summary="Issue a new access token",
     description=(
-        "Send a valid refresh JWT in the JSON body. The response contains only a new access JWT. "
-        "The same refresh JWT remains usable until expiration."
+        "Rotate a valid refresh JWT and replace both credentials. "
+        "Reuse revokes this login session. The refresh deadline stays fixed."
     ),
     dependencies=[Depends(limit_client("refresh"))],
     responses={
         200: {
-            **json_example("New access token.", ACCESS_EXAMPLE),
+            **json_example("Replacement tokens.", ACCESS_EXAMPLE | REFRESH_EXAMPLE),
             "headers": NO_STORE_HEADER,
         },
         401: INVALID_AUTH,
@@ -136,9 +136,32 @@ def refresh(
     ],
     response: Response,
     service: Annotated[AuthenticationService, Depends(get_authentication_service)],
-) -> AccessTokenResponse:
+) -> TokenPairResponse:
     response.headers["Cache-Control"] = "no-store"
     return service.refresh(body.refresh_token.get_secret_value())
+
+
+@router.post(
+    "/auth/logout",
+    status_code=204,
+    summary="Revoke the refresh session",
+    description="Revoke this login across workers. Existing access tokens expire at their original deadline.",
+    dependencies=[Depends(limit_client("refresh"))],
+    responses={
+        401: INVALID_AUTH,
+        422: AUTH_VALIDATION,
+        429: RATE_LIMITED,
+        503: AUTH_UNAVAILABLE,
+    },
+)
+def logout(
+    body: Annotated[
+        RefreshRequest, Body(openapi_examples={"example": {"value": REFRESH_EXAMPLE}})
+    ],
+    service: Annotated[AuthenticationService, Depends(get_authentication_service)],
+) -> Response:
+    service.logout(body.refresh_token.get_secret_value())
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.get(

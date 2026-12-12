@@ -1,0 +1,78 @@
+name: cafe-finder-portfolio
+x-api: &api
+  image: cafe-finder-portfolio-api:local
+  build:
+    context: ../apps/api
+  platform: linux/amd64
+  read_only: true
+  security_opt: [no-new-privileges:true]
+x-db: &connection
+  POSTGRES_DB: cafe_finder_demo
+  POSTGRES_PORT: "5432"
+
+services:
+  db:
+    image: postgis/postgis@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+    platform: linux/amd64
+    environment:
+      <<: *connection
+      POSTGRES_USER: cafe_finder_demo
+      POSTGRES_PASSWORD: ${PORTFOLIO_ADMIN:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+    volumes:
+      - catalogue:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, cafe_finder_demo, -d, cafe_finder_demo]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+  cache:
+    image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    environment:
+      PORTFOLIO_CACHE: ${PORTFOLIO_CACHE:?}
+    command:
+      - sh
+      - -ec
+      - |
+        exec docker-entrypoint.sh redis-server - <<EOF
+        requirepass $$PORTFOLIO_CACHE
+        maxmemory-policy noeviction
+        appendonly yes
+        EOF
+    volumes: [counters:/data]
+  migrate:
+    <<: *api
+    profiles: [setup]
+    environment:
+      <<: *connection
+      POSTGRES_HOST: db
+      POSTGRES_USER: cafe_migrator
+      POSTGRES_PASSWORD: ${PORTFOLIO_MIGRATOR:?}
+    command: [alembic, upgrade, head]
+  seed:
+    <<: *api
+    profiles: [setup]
+    network_mode: service:db
+    environment:
+      <<: *connection
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_USER: cafe_finder_demo
+      POSTGRES_PASSWORD: ${PORTFOLIO_ADMIN:?}
+      CAFE_FINDER_DEMO_PASSWORD: ${PORTFOLIO_DEMO:?}
+    command: [python, -m, app.seed, --confirm, cafe_finder_demo]
+  api:
+    <<: *api
+    ports: ["127.0.0.1:8322:8000"]
+    environment:
+      <<: *connection
+      POSTGRES_HOST: db
+      POSTGRES_USER: cafe_runtime
+      POSTGRES_PASSWORD: ${PORTFOLIO_RUNTIME:?}
+      CAFE_FINDER_ENVIRONMENT: production
+      CAFE_FINDER_JWT_SECRET: ${PORTFOLIO_JWT:?}
+      CAFE_FINDER_RATE_KEY_SECRET: ${PORTFOLIO_RATE:?}
+      CAFE_FINDER_RATE_REDIS_URL: redis://:${PORTFOLIO_CACHE:?}@cache:6379/1
+      CAFE_FINDER_RATE_ADMISSION_DEADLINE_MS: "500"
+volumes:
+  catalogue:
+  counters:

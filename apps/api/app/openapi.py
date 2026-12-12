@@ -37,7 +37,7 @@ Google Places details, and manage favorites and reviews.
 
 Use `POST /auth/login` to get an access JWT and a refresh JWT. Send only the access
 token as `Authorization: Bearer <access_token>` on protected operations. Send the
-refresh token in the JSON body of `POST /auth/refresh` to get a new access token.
+refresh token in the JSON body of `POST /auth/refresh` to rotate both tokens. POST /auth/logout revokes the refresh family.
 The default access lifetime is 15 minutes and the default refresh lifetime is 7 days.
 
 Protected operations can return `503` when Redis request protection is unavailable.

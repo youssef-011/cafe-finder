@@ -30,12 +30,12 @@ test("mutations verify exact origin and session proof, invalid refresh clears bo
     assert.equal(res.status,403);
   }
   const authorized = { cookie,"x-csrf-token":csrfFor(token) };
-  const refreshed=await accountRequest(req("refresh","POST",authorized),"refresh",api,origin,async () => Response.json({ access_token:token,token_type:"bearer" }));
-  assert.equal(refreshed.headers.getSetCookie().length,1);
+  const refreshed=await accountRequest(req("refresh","POST",authorized),"refresh",api,origin,async () => Response.json({ access_token:token,refresh_token:token,token_type:"bearer" }));
+  assert.equal(refreshed.headers.getSetCookie().length,2);
   const invalid=await accountRequest(req("refresh","POST",authorized),"refresh",api,origin,async () => new Response(null,{status:401}));
   assert.equal(invalid.status,401);
   assert.ok(invalid.headers.getSetCookie().every(c=>c.includes("Max-Age=0")));
-  const logout=await accountRequest(req("refresh","DELETE",authorized),"refresh",api,origin);
+  const logout=await accountRequest(req("refresh","DELETE",authorized),"refresh",api,origin,async (url, init) => { assert.equal(String(url),api+"/auth/logout"); assert.equal(init?.method,"POST"); return new Response(null,{status:204}); });
   assert.equal(logout.headers.getSetCookie().length,2);
 });
 test("return destinations are limited to existing internal pages",()=>{

@@ -71,12 +71,18 @@ class RateLimitPool(ConnectionPool):
                 await super().ensure_connection(connection)
 
 
-def redis_pool(url: SecretStr, *, rate_limit: bool = False) -> Redis:
+def redis_pool(
+    url: SecretStr,
+    *,
+    rate_limit: bool = False,
+    timeout_seconds: float = REDIS_TIMEOUT_SECONDS,
+) -> Redis:
     pool_type = RateLimitPool if rate_limit else ConnectionPool
     pool = pool_type.from_url(
         url.get_secret_value(),
-        socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
-        socket_timeout=REDIS_TIMEOUT_SECONDS,
+        socket_connect_timeout=timeout_seconds,
+        socket_timeout=timeout_seconds,
+        max_connections=32 if rate_limit else 4,
         protocol=2,
         retry=Retry(NoBackoff(), 0),
     )

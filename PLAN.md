@@ -37,5 +37,5 @@ One task = one prompt = one commit. Do them in order.
 - [x] T25 `$impeccable polish`, Lighthouse, SEO + OG image; catalogue search, filters and pagination; owned-review discovery, editing and confirmed deletion. Final visual review approved. Home mobile Lighthouse median 89 accepted against the target of 90 ([measurements](docs/frontend-readiness.md#t25-mobile-performance-review)).
 
 ## Phase 4 — Ship
-- [ ] T26 Deploy API (Render/Railway/Fly) + web (Vercel), env wiring
+- [x] T26 Deliver a reproducible, loopback-only local portfolio demo with seeded data, environment wiring, verified user journeys and documented limitations. Public cloud deployment is deferred under the zero-cost budget.
 - [ ] T27 Final README: screenshots, architecture diagram, live link, how to run, "what I'd build next"

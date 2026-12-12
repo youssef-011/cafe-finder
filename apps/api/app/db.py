@@ -3,7 +3,7 @@ from threading import Lock
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.engine import URL, Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -22,6 +22,9 @@ class DatabaseSettings(BaseSettings):
     db: str = Field(default="cafe_finder", min_length=1)
     user: str = Field(default="cafe_finder", min_length=1)
     password: SecretStr = Field(min_length=1)
+
+    pool_size: int = Field(default=5, ge=1, le=32)
+    max_overflow: int = Field(default=2, ge=0, le=16)
 
     @property
     def url(self) -> URL:
@@ -51,7 +54,10 @@ def create_db_engine(
     settings: DatabaseSettings | None = None, *, hostaddr: str | None = None
 ) -> Engine:
     database = settings if settings is not None else DatabaseSettings()
-    connect_args = {"options": "-csearch_path=public"}
+    connect_args = {
+        "options": "-csearch_path=public -cstatement_timeout=5000 -clock_timeout=2500",
+        "connect_timeout": "3",
+    }
     if hostaddr is not None:
         connect_args["hostaddr"] = hostaddr
     return create_engine(
@@ -59,6 +65,9 @@ def create_db_engine(
         connect_args=connect_args,
         hide_parameters=True,
         pool_pre_ping=True,
+        pool_size=database.pool_size,
+        max_overflow=database.max_overflow,
+        pool_timeout=3,
     )
 
 
@@ -81,6 +90,10 @@ class Database:
                 self._engine = create_db_engine(self._settings)
                 self._sessions = create_session_factory(self._engine)
             return self._sessions
+
+    def check_runtime_schema(self) -> None:
+        with self.sessions()() as session:
+            session.execute(text("SELECT id FROM refresh_sessions LIMIT 0"))
 
     def dispose(self) -> None:
         if self._engine is not None:

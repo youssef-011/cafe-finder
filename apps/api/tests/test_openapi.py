@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.config import JwtSettings, PlacesSettings, RateLimitSettings
 from app.main import create_app
 from app.routers.health import HealthResponse
-from app.schemas.auth import AccessTokenResponse, RefreshRequest, TokenPairResponse
+from app.schemas.auth import RefreshRequest, TokenPairResponse
 from app.schemas.cafe import CafeDetailResponse, CafeSearchPage, NearbyCafePage
 from app.schemas.favorite import FavoritePage
 from app.schemas.review import ReviewPage, ReviewResponse, ReviewWrite
@@ -28,10 +28,12 @@ REVIEWS = CATALOGUE | {404}
 
 # Expected public contract independent of the router documentation metadata.
 OPERATIONS: dict[Operation, tuple[int, type[BaseModel] | None, set[int]]] = {
+    ("get", "/ready"): (200, HealthResponse, {503}),
     ("get", "/health"): (200, HealthResponse, set()),
     ("post", "/users/register"): (201, UserResponse, CATALOGUE | {409}),
     ("post", "/auth/login"): (200, TokenPairResponse, SESSION | {422}),
-    ("post", "/auth/refresh"): (200, AccessTokenResponse, SESSION | {422}),
+    ("post", "/auth/refresh"): (200, TokenPairResponse, SESSION | {422}),
+    ("post", "/auth/logout"): (204, None, SESSION | {422}),
     ("get", "/me"): (200, UserResponse, SESSION),
     ("get", "/cafes/nearby"): (200, NearbyCafePage, CATALOGUE),
     ("get", "/cafes/search"): (200, CafeSearchPage, CATALOGUE),
@@ -64,6 +66,7 @@ BODIES: dict[Operation, type[BaseModel]] = {
     ("post", "/users/register"): UserRegistration,
     ("post", "/auth/login"): UserCredentials,
     ("post", "/auth/refresh"): RefreshRequest,
+    ("post", "/auth/logout"): RefreshRequest,
     ("post", "/cafes/{cafe_id}/reviews"): ReviewWrite,
     ("put", "/cafes/{cafe_id}/reviews/{review_id}"): ReviewWrite,
 }
@@ -201,3 +204,18 @@ async def test_validation_error_matches_documented_example(app: FastAPI) -> None
     ]
     assert invalid.status_code == 422
     assert invalid.json() == documented["422"]["content"][JSON]["example"]
+
+
+@pytest.mark.anyio
+async def test_body_limit_and_dependency_readiness(app: FastAPI) -> None:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client,
+    ):
+        assert (
+            await client.post("/auth/login", content=b"a" * 16385)
+        ).status_code == 413
+        assert (await client.get("/ready")).status_code == 503
+        assert (await client.get("/health")).status_code == 200

@@ -97,6 +97,15 @@ class RateLimiter:
             "google": settings.google_limit,
         }
 
+    async def ready(self) -> bool:
+        if self._redis is None or self._secret is None:
+            return False
+        try:
+            async with timeout(REDIS_TIMEOUT_SECONDS):
+                return bool(await self._redis.ping())
+        except (RedisError, TimeoutError):
+            return False
+
     async def check(self, policy: Policy, identity: str) -> None:
         if self._redis is None or self._secret is None:
             raise RateLimitUnavailable
@@ -106,6 +115,11 @@ class RateLimiter:
         ).hex()
         keys = [f"{self._prefix}{policy}:{digest}"]
         args = [self._limits[policy], self._settings.window_seconds * 1000]
+        if policy in {"login", "registration", "refresh"}:
+            keys.append(f"{self._prefix}auth-global")
+            args.extend(
+                [self._settings.auth_global_limit, self._settings.window_seconds * 1000]
+            )
         if policy == "google":
             keys.append(f"{self._prefix}google-global")
             args.extend(
@@ -118,7 +132,7 @@ class RateLimiter:
         timing = RedisTiming()
         token = redis_timing.set(timing)
         started = perf_counter()
-        deadline = timeout(REDIS_TIMEOUT_SECONDS)
+        deadline = timeout(self._settings.admission_deadline_ms / 1000)
         try:
             async with deadline:
                 wait = await self._redis.eval(_ADMIT, len(keys), *keys, *args)
@@ -168,5 +182,9 @@ async def open_rate_limiter(settings: RateLimitSettings) -> AsyncIterator[RateLi
     if settings.redis_url is None or settings.key_secret is None:
         yield RateLimiter(settings, None)
         return
-    async with redis_pool(settings.redis_url, rate_limit=True) as redis:
+    async with redis_pool(
+        settings.redis_url,
+        rate_limit=True,
+        timeout_seconds=settings.admission_deadline_ms / 1000,
+    ) as redis:
         yield RateLimiter(settings, redis)

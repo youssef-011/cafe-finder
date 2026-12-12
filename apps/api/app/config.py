@@ -117,6 +117,7 @@ class RateLimitSettings(BaseSettings):
     redis_url: SecretStr | None = None
     key_secret: SecretStr | None = None
     namespace: str = Field(default="default", pattern=r"^[a-zA-Z0-9_-]{1,32}$")
+    admission_deadline_ms: int = Field(default=250, ge=250, le=500)
     window_seconds: int = Field(default=60, ge=1, le=3600)
     registration_limit: int = Field(default=5, ge=1, le=100_000)
     login_limit: int = Field(default=10, ge=1, le=100_000)
@@ -125,6 +126,7 @@ class RateLimitSettings(BaseSettings):
     catalogue_limit: int = Field(default=60, ge=1, le=100_000)
     write_limit: int = Field(default=30, ge=1, le=100_000)
     google_limit: int = Field(default=10, ge=1, le=100_000)
+    auth_global_limit: int = Field(default=120, ge=1, le=100000)
     google_global_limit: int = Field(default=300, ge=1, le=100_000)
     google_global_window_seconds: int = Field(default=3600, ge=1, le=86_400)
 

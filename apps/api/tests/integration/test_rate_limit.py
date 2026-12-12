@@ -182,7 +182,8 @@ async def test_authentication_quotas_do_not_store_request_inputs(
             assert_limited(await client.post(path, json=body), 60)
         assert_limited(await client.post("/users/register", json=user_input), 60)
         keys = [key async for key in redis.scan_iter(match=f"*:{settings.namespace}:*")]
-        assert len(keys) == 3
+        assert len(keys) == 4
+        assert sum(key.endswith(b":auth-global") for key in keys) == 1
         stored_keys = b" ".join(keys).decode()
         logs = " ".join(
             r.getMessage() for r in caplog.records if r.name == "uvicorn.error"
@@ -306,12 +307,16 @@ async def test_google_budget_covers_retries_and_all_clients(
         assert (await third.get(path)).status_code == 200
 
 
+@pytest.mark.parametrize("deadline_ms", [250, 500])
 async def test_redis_timeout_fails_closed_and_pool_recovers(
+    deadline_ms: int,
     rate_settings: RateLimitSettings,
     stub_nearby: None,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    app = application(rate_settings)
+    app = application(
+        rate_settings.model_copy(update={"admission_deadline_ms": deadline_ms})
+    )
     assert rate_settings.redis_url is not None
     async with (
         app.router.lifespan_context(app),
@@ -334,3 +339,18 @@ async def test_redis_timeout_fails_closed_and_pool_recovers(
         assert (await client.get("/health")).status_code == 200
         await sleep(1)
         assert (await client.get(NEARBY)).status_code == 200
+
+
+async def test_global_auth_budget_spans_clients_and_workers(
+    rate_settings: RateLimitSettings,
+) -> None:
+    settings = rate_settings.model_copy(update={"auth_global_limit": 1})
+    first, second = application(settings), application(settings)
+    async with (
+        first.router.lifespan_context(first),
+        second.router.lifespan_context(second),
+        client_for(first) as a,
+        client_for(second, SECOND_CLIENT) as b,
+    ):
+        assert (await a.post("/users/register", json={})).status_code == 422
+        assert_limited(await b.post("/auth/login", json={}), 60)

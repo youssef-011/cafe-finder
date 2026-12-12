@@ -19,7 +19,9 @@ The local server provides [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http
 | `GET /health` | Public | `200` liveness |
 | `POST /users/register` | Email and password JSON | `201` account profile |
 | `POST /auth/login` | Email and password JSON | `200` access and refresh tokens |
-| `POST /auth/refresh` | Refresh token in JSON | `200` new access token |
+| `POST /auth/refresh` | Refresh token in JSON | `200` replacement access and refresh tokens |
+| `POST /auth/logout` | Refresh token in JSON | `204` refresh family revoked |
+| `GET /ready` | Public | `200` ready or `503` unavailable |
 | `GET /me` | Bearer access token | `200` account profile |
 | `GET /cafes/nearby` | Public. `lat`, `lng`, `radius`, and optional page parameters | `200` nearby cafes and distances |
 | `GET /cafes/search` | Public. `q` or `tag`, plus optional filters, sort, and page parameters | `200` catalogue matches |
@@ -57,12 +59,13 @@ To enable authentication, set `CAFE_FINDER_JWT_SECRET` in the repository root `.
 | Endpoint | Request | Successful response |
 | --- | --- | --- |
 | `POST /auth/login` | JSON `email` and `password` | `access_token`, `refresh_token`, `token_type` |
-| `POST /auth/refresh` | JSON `refresh_token` | A new `access_token` and `token_type` |
+| `POST /auth/refresh` | JSON `refresh_token` | Replacement `access_token`, `refresh_token` and `token_type` |
+| `POST /auth/logout` | JSON `refresh_token` | `204` family revoked |
 | `GET /me` | `Authorization: Bearer <access_token>` | `id`, `email`, `created_at` |
 
 Token responses use `Cache-Control: no-store`. Credentials and tokens belong in the request body or authorization header. Invalid credentials return the same 401 response for an unknown email and an incorrect password. `/me` and refresh also return 401 for an invalid token or a user that no longer exists.
 
-Access tokens default to 900 seconds and refresh tokens to 604800 seconds. Override them with `CAFE_FINDER_JWT_ACCESS_TTL_SECONDS` (60–3600) and `CAFE_FINDER_JWT_REFRESH_TTL_SECONDS` (3601–2592000). Access and refresh tokens have distinct audiences and token types. A refresh token remains reusable until expiry. Protect both tokens in transit and storage, and use a distinct key per deployment.
+Access tokens default to 900 seconds and refresh tokens to 604800 seconds. Override them with `CAFE_FINDER_JWT_ACCESS_TTL_SECONDS` (60–3600) and `CAFE_FINDER_JWT_REFRESH_TTL_SECONDS` (3601–2592000). Access and refresh tokens have distinct audiences and token types. Each successful refresh consumes its token. Replaying a consumed token revokes the family, including its latest refresh token. The original refresh deadline remains fixed. Protect both tokens in transit and storage, and use a distinct key per deployment.
 
 ## Environment settings
 
@@ -79,6 +82,7 @@ Database, JWT, Places, rate-limit, and seed settings load from the repository ro
 | `CAFE_FINDER_JWT_ACCESS_TTL_SECONDS`, `CAFE_FINDER_JWT_REFRESH_TTL_SECONDS` | `900` and `604800`, respectively |
 | `CAFE_FINDER_RATE_REDIS_URL`, `CAFE_FINDER_RATE_KEY_SECRET` | Both required for limited routes. The Compose example uses `redis://127.0.0.1:6379/1` and requires a separate 64-character hexadecimal secret. |
 | `CAFE_FINDER_RATE_NAMESPACE`, `CAFE_FINDER_RATE_WINDOW_SECONDS` | `default` and `60`, respectively |
+| `CAFE_FINDER_RATE_ADMISSION_DEADLINE_MS` | Integer from 250 to 500 ms. Default 250. The loopback portfolio launcher sets 500. One deadline covers pool checkout, connection setup and the atomic quota command. |
 | `CAFE_FINDER_RATE_REGISTRATION_LIMIT`, `CAFE_FINDER_RATE_LOGIN_LIMIT`, `CAFE_FINDER_RATE_REFRESH_LIMIT`, `CAFE_FINDER_RATE_SESSION_LIMIT` | `5`, `10`, `30`, and `120` per window, respectively |
 | `CAFE_FINDER_RATE_CATALOGUE_LIMIT`, `CAFE_FINDER_RATE_WRITE_LIMIT`, `CAFE_FINDER_RATE_GOOGLE_LIMIT` | `60`, `30`, and `10` per window, respectively |
 | `CAFE_FINDER_RATE_GOOGLE_GLOBAL_LIMIT`, `CAFE_FINDER_RATE_GOOGLE_GLOBAL_WINDOW_SECONDS` | `300` attempts per `3600` seconds for the deployment |
@@ -366,7 +370,7 @@ Redis keys contain the deployment namespace, policy, and an HMAC of the relevant
 
 The `rate_limit.redis_failure` event records the quota policy, failure class, phase, and elapsed milliseconds. Checkout time includes the connection-establishment and readiness check time. The command phase covers Redis execution and response handling after checkout. These events omit exception messages, URLs, keys, and client or account identifiers. See the [mandatory T26 gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates).
 
-Fixed windows allow bursts around expiry, and clients behind shared addresses share quotas. Login and refresh use client quotas, so traffic distributed across many addresses can evade those quotas. Use the deployment-wide Google cap alongside Google Cloud quotas and billing alerts. Redis restarts, failover to an out-of-date replica, eviction, or changes to the namespace or identity secret can reset coverage. The limiter targets a single logical Redis primary and does not support Redis Cluster routing. Redis outage monitoring matters because protected routes return `503` until checks recover. The API budgets operate after HTTP parsing begins, so apply request-size and connection limits at the edge.
+Fixed windows allow bursts around expiry, and clients behind shared addresses share quotas. Registration, login, refresh and logout also share a deployment-wide budget, including requests from unrelated addresses. Use the deployment-wide Google cap alongside Google Cloud quotas and billing alerts. Redis restarts, failover to an out-of-date replica, eviction, or changes to the namespace or identity secret can reset coverage. The limiter targets a single logical Redis primary and does not support Redis Cluster routing. Redis outage monitoring matters because protected routes return `503` until checks recover. The API budgets operate after HTTP parsing begins, so apply request-size and connection limits at the edge.
 
 ## Verification
 
@@ -456,3 +460,5 @@ docker stop cafe-finder-test-pg cafe-finder-test-redis
 ```
 
 When the dedicated test variables are absent, the corresponding service-backed tests are skipped. The fixtures opt in to the isolated services and do not use the development database. All automated Google requests are mocked.
+
+Production role grants, readiness, abuse limits, connection budgets, sign-out and recovery are documented in the [deployment runbook](../../docs/production-readiness.md).

@@ -35,6 +35,9 @@ async def client_for(settings: RateLimitSettings) -> AsyncIterator[AsyncClient]:
 
 
 def test_rate_settings_validate_and_hide_sensitive_values() -> None:
+    for invalid in (249, 501):
+        with pytest.raises(ValidationError):
+            RateLimitSettings(_env_file=None, admission_deadline_ms=invalid)
     with pytest.raises(ValidationError) as error:
         RateLimitSettings(
             _env_file=None,

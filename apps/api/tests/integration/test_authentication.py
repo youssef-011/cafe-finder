@@ -6,7 +6,7 @@ from uuid import uuid4
 import jwt
 import pytest
 from argon2 import extract_parameters
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from pydantic import SecretStr
 
 from app.config import JwtSettings
@@ -71,6 +71,7 @@ async def test_login_me_and_refresh(
             "iat",
             "exp",
             "jti",
+            *({"sid"} if kind == "refresh_token" else set()),
         }
 
     me = await auth_client.get(
@@ -85,7 +86,7 @@ async def test_login_me_and_refresh(
     )
     assert refreshed.status_code == 200
     assert refreshed.headers["cache-control"] == "no-store"
-    assert set(refreshed.json()) == {"access_token", "token_type"}
+    assert set(refreshed.json()) == {"access_token", "refresh_token", "token_type"}
     access = refreshed.json()["access_token"]
     assert access != pair["access_token"]
     next_me = await auth_client.get(
@@ -215,3 +216,33 @@ async def test_validation_responses_never_echo_sensitive_inputs(
         assert response.status_code == 422
         assert response.json() == {"detail": "Invalid authentication request."}
         assert PASSWORD not in response.text
+
+
+async def test_rotation_replay_and_logout(
+    auth_client: AsyncClient, registered_user: str
+) -> None:
+    import asyncio
+
+    async def login_token() -> str:
+        response = await auth_client.post(
+            "/auth/login", json={"email": EMAIL, "password": PASSWORD}
+        )
+        return str(response.json()["refresh_token"])
+
+    original = await login_token()
+    independent = await login_token()
+
+    async def rotate(token: str) -> Response:
+        return await auth_client.post("/auth/refresh", json={"refresh_token": token})
+
+    responses = await asyncio.gather(rotate(original), rotate(original))
+    assert sorted(r.status_code for r in responses) == [200, 401]
+    replacement = next(
+        r.json()["refresh_token"] for r in responses if r.status_code == 200
+    )
+    assert (await rotate(replacement)).status_code == 401
+    active = (await rotate(independent)).json()["refresh_token"]
+    assert (
+        await auth_client.post("/auth/logout", json={"refresh_token": active})
+    ).status_code == 204
+    assert (await rotate(active)).status_code == 401

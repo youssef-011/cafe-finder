@@ -39,7 +39,7 @@ Same-origin handlers under `/api/auth` send credentials only to fixed upstream p
 
 Every unsafe handler checks the configured origin. Same-origin reads supply a CSRF proof bound to the access credential for authenticated writes, or to the refresh credential for refresh and sign-out. Responses use no-store. A session lookup shares in-flight work within a tab, checks the current user before refreshing, and allows one refresh attempt. Web Locks serialize refresh, sign-in and sign-out across supporting tabs. Browsers without Web Locks coordinate session lookup within each tab only. Favorites and review submissions require a server-issued access credential and are never replayed automatically.
 
-Sign-out deletes both local cookies. An issued refresh JWT can still be used until expiry by a party that already holds it. Rotation, revocation, distributed abuse protection and production Redis reliability remain [deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates).
+Sign-out revokes the refresh family before clearing both cookies. A transient failure preserves the cookies so the reader can retry. Existing access tokens expire at their original deadline. Provider verification and production Redis reliability remain [deployment gates](../../docs/architecture.md#mandatory-t26-pre-deployment-gates).
 
 For the live browser test, run an isolated seeded FastAPI instance at 127.0.0.1:8322 with fresh JWT and Redis rate-limit secrets. After the production build, run `npm exec -- playwright test --config playwright.live.config.ts` from apps/web. It creates a unique demo account and exercises the real proxy, cookies, favorites, refresh and logout. Temporary screenshots are written to the system temp directory.
 

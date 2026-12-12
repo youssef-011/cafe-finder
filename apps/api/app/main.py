@@ -20,6 +20,7 @@ from app.routers.auth import (
 from app.routers.auth import (
     router as auth_router,
 )
+from app.routers.body_limit import BodyLimitMiddleware
 from app.routers.cafes import router as cafes_router
 from app.routers.favorites import (
     favorite_cafe_not_found_handler,
@@ -74,6 +75,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(database_settings)
         passwords = PasswordWork()
+        app.state.database = database
         app.state.registration = RegistrationService(database, passwords)
         app.state.favorites = FavoriteService(database)
         app.state.reviews = ReviewService(database)
@@ -110,6 +112,7 @@ def create_app(
         openapi_tags=TAGS,
         responses=INTERNAL_ERROR,
     )
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(RequestLogMiddleware)
     app.add_exception_handler(HTTPException, http_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)

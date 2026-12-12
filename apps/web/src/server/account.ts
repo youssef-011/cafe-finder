@@ -40,7 +40,7 @@ export async function accountRequest(request: Request, action: string, upstream 
   const method = request.method;
   if (method !== "GET" && !permitsWrite(request, readOrigin(webOrigin), proof)) return fail(403);
   const origin = readOrigin(upstream);
-  if (action === "refresh" && method === "DELETE") return clear(json({ signedOut: true }));
+  if (action === "refresh" && method === "DELETE" && !refresh) return clear(json({ signedOut: true }));
   if (!origin) return fail(503);
   let path: string;
   let body: unknown;
@@ -51,10 +51,10 @@ export async function accountRequest(request: Request, action: string, upstream 
     if (!isRecord(input) || typeof input.email !== "string" || typeof input.password !== "string") return fail(422);
     body = { email: input.email, password: input.password };
     path = action === "login" ? "/auth/login" : "/users/register";
-  } else if (action === "refresh" && method === "POST") {
+  } else if (action === "refresh" && (method === "POST" || method === "DELETE")) {
     if (!refresh) return clear(fail(401));
     body = { refresh_token: refresh };
-    path = "/auth/refresh";
+    path = method === "DELETE" ? "/auth/logout" : "/auth/refresh";
   } else if (action === "favorites" || action === "review") {
     if (!access) return fail(401);
     headers.set("authorization", "Bearer " + access);
@@ -84,8 +84,9 @@ export async function accountRequest(request: Request, action: string, upstream 
   } else return fail(404);
   try {
     if (body !== undefined) headers.set("content-type", "application/json");
-    const res = await send(new URL(path, origin), { method, headers, body: JSON.stringify(body),
+    const res = await send(new URL(path, origin), { method: path === "/auth/logout" ? "POST" : method, headers, body: JSON.stringify(body),
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(3000) });
+    if (path === "/auth/logout" && (res.ok || res.status === 401)) return clear(json({ signedOut: true }));
     if (!res.ok) {
       const error = fail(res.status >= 400 ? res.status : 503);
       const wait = res.headers.get("retry-after");
@@ -107,7 +108,7 @@ export async function accountRequest(request: Request, action: string, upstream 
     const ttl = tokenAge(data.access_token);
     if (!ttl || typeof data.access_token !== "string" || data.token_type !== "bearer") return fail(503);
     const response = json({ signedIn: true });
-    if (action === "login") {
+    if (action === "login" || action === "refresh") {
       const age = tokenAge(data.refresh_token);
       if (!age || typeof data.refresh_token !== "string") return fail(503);
       cookie(response, "refresh", data.refresh_token, age);

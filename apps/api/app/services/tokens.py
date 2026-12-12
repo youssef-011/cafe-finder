@@ -24,7 +24,19 @@ class JwtTokens:
         self._key = key
         self._ttl: dict[TokenKind, int] = {"access": access_ttl, "refresh": refresh_ttl}
 
-    def issue(self, user_id: UUID, kind: TokenKind) -> str:
+    def refresh_deadline(self) -> datetime:
+        return datetime.fromtimestamp(
+            int(datetime.now(UTC).timestamp()) + self._ttl["refresh"], UTC
+        )
+
+    def issue(
+        self,
+        user_id: UUID,
+        kind: TokenKind,
+        *,
+        family: UUID | None = None,
+        expires_at: datetime | None = None,
+    ) -> str:
         now = int(datetime.now(UTC).timestamp())
         return jwt.encode(
             {
@@ -32,7 +44,10 @@ class JwtTokens:
                 "iss": TOKEN_ISSUER,
                 "aud": AUDIENCES[kind],
                 "iat": now,
-                "exp": now + self._ttl[kind],
+                "exp": int(expires_at.timestamp())
+                if expires_at
+                else now + self._ttl[kind],
+                **({"sid": str(family)} if family else {}),
                 "jti": str(uuid4()),
             },
             self._key,
@@ -41,6 +56,9 @@ class JwtTokens:
         )
 
     def subject(self, token: str, kind: TokenKind) -> UUID:
+        return self.identity(token, kind)[0]
+
+    def identity(self, token: str, kind: TokenKind) -> tuple[UUID, UUID | None]:
         if len(token) > 2048:
             raise InvalidAuthentication
         try:
@@ -66,6 +84,6 @@ class JwtTokens:
             subject = UUID(claims["sub"])
             if subject.version != 4 or str(subject) != claims["sub"]:
                 raise InvalidAuthentication
-            return subject
+            return subject, UUID(claims["sid"]) if "sid" in claims else None
         except (InvalidTokenError, ValueError, TypeError, OverflowError):
             raise InvalidAuthentication from None

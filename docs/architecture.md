@@ -36,7 +36,7 @@ flowchart LR
 | Intermittent Redis concurrency regression | During T15, the local `test_atomic_shared_quotas_and_untrusted_forwarding` returned `503` on a request expected to return `429`. A clean full local rerun and T15 CI passed. The first T16 full local run failed the same test with one successful admission instead of the expected three. That assertion did not record the rejected statuses. A second full local run on fresh isolated services passed all 176 tests. The cause remains unconfirmed. Review connection setup and the Redis deadline under concurrent load. |
 | Database least privilege | The local and test setups use database-owner roles. Define separate migration and runtime roles, grants, and deployment procedures. |
 | GitHub branch protection | Confirm rules for `main`, required checks, and review gates. |
-| JWT refresh lifecycle | A valid refresh token can be reused until expiry. Rotation, per-token revocation, and session-wide invalidation remain unimplemented. |
+| JWT refresh lifecycle | The original audit found reusable refresh tokens. T26 adds single-use rotation, replay detection and family revocation in PostgreSQL. Already issued access tokens retain their bounded lifetime. |
 | Redis outage and distributed abuse | Protected operations return `503` while Redis checks fail. Client-address login and refresh quotas can be bypassed by spreading attempts across addresses. Assess availability, edge controls, and behavior under failover and counter loss. |
 | Live Google integration | Tests mock upstream requests. Verify a live linked cafe with an approved billing account, key restrictions, quotas, budget alerts, and applicable storage and display terms. |
 | Seed provider links | Every seeded `google_place_id` is null, so the demo exercises the local catalogue and the unlinked enrichment response. |
@@ -146,3 +146,5 @@ All items below are open until verified. The local demo and frontend design can 
 - Verify Google billing, quotas, attribution, and storage requirements. Keep live Google enrichment disabled until explicitly approved and verified.
 - Preserve visible OpenStreetMap attribution and availability of the applicable ODbL snapshot when publishing the dataset.
 - Verify visible synthetic-data labels on demo cafes, ratings, and reviews.
+
+The [T26 deployment runbook](production-readiness.md) records local evidence, provider assumptions and open release gates.
