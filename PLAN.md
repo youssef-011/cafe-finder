@@ -38,4 +38,4 @@ One task = one prompt = one commit. Do them in order.
 
 ## Phase 4 — Ship
 - [x] T26 Deliver a reproducible, loopback-only local portfolio demo with seeded data, environment wiring, verified user journeys and documented limitations. Public cloud deployment is deferred under the zero-cost budget.
-- [ ] T27 Final README: screenshots, architecture diagram, live link, how to run, "what I'd build next"
+- [x] T27 Final README: screenshots, architecture diagram, live link, how to run, "what I'd build next". The approved recorded demonstration and reproducible loopback setup fulfill the original live-link requirement. Public hosting is deferred.
